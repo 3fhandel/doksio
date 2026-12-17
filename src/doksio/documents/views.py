@@ -3304,7 +3304,10 @@ def document_file_download(
     file_handle = default_storage.open(document_file.storage_key, "rb")
     return FileResponse(
         file_handle,
-        as_attachment=request.GET.get("inline") != "1",
+        as_attachment=(
+            request.GET.get("inline") != "1"
+            or document_file.content_type in {"application/xml", "text/xml"}
+        ),
         filename=document_file.original_filename,
         content_type=document_file.content_type,
     )

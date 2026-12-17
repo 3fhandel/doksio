@@ -1511,6 +1511,99 @@ def test_process_email_import_source_treats_duplicate_as_processed():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("process", [False, True])
+@pytest.mark.parametrize("mixed", [False, True])
+def test_email_import_applies_no_einvoice_policy(monkeypatch, process, mixed):
+    from email import policy
+    from email.parser import BytesParser
+
+    tenant = Tenant.objects.create(name="Acme", slug="acme")
+    space = CreateDocumentSpace(tenant=tenant, name="Rechnungen").execute()
+    source = ImportSource.objects.create(
+        tenant=tenant,
+        document_space=space,
+        name="Rechnungsmail",
+        source_type=ImportSource.SourceType.EMAIL,
+        settings={"email": {
+            "no_einvoice_enabled": True,
+            "no_einvoice_process": process,
+            "no_einvoice_action": "mark_seen",
+            "no_einvoice_reply_enabled": True,
+            "processed_action": "delete",
+        }},
+        auto_start_ocr=False,
+        start_workflows=False,
+    )
+    message = BytesParser(policy=policy.default).parsebytes(_raw_email())
+    if mixed:
+        message.add_attachment(
+            b"%PDF-1.7\nEinvoice",
+            maintype="application", subtype="pdf", filename="einvoice.pdf",
+        )
+    replies = []
+    monkeypatch.setattr(
+        "doksio.ingestion.services.extract_einvoice_from_file",
+        lambda source_file, *_: True if b"Einvoice" in source_file.read() else None,
+    )
+    monkeypatch.setattr(
+        "doksio.ingestion.services._send_email_import_reply",
+        lambda **kwargs: replies.append(kwargs["reply_type"]),
+    )
+    imap = FakeImapConnection({b"1": message.as_bytes()})
+
+    result = ProcessEmailImportSource(
+        source=source, imap_factory=lambda _settings: imap,
+    ).execute()
+
+    assert result.imported_documents == int(process) + int(mixed)
+    assert result.failed_attachments == result.unprocessable_messages == 0
+    assert replies == [EmailAutoReplyRecipient.ReplyType.NO_EINVOICE]
+    assert ("store", b"1", "+FLAGS", "\\Seen") in imap.actions
+    assert ("store", b"1", "+FLAGS", "\\Deleted") not in imap.actions
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("subtype", ["xml", "octet-stream"])
+def test_email_import_preserves_and_displays_xrechnung(client, subtype):
+    tenant = Tenant.objects.create(name="Acme", slug="acme")
+    space = CreateDocumentSpace(tenant=tenant, name="Rechnungen").execute()
+    source = ImportSource.objects.create(
+        tenant=tenant, document_space=space, name="Rechnungen per Mail",
+        source_type=ImportSource.SourceType.EMAIL,
+        settings={"email": {"no_einvoice_enabled": True, "no_einvoice_process": False}},
+        auto_start_ocr=False, start_workflows=False,
+    )
+    xml = b"""<?xml version="1.0"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+ xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:ID>XR-4711</cbc:ID>
+  <cbc:IssueDate>2026-12-17</cbc:IssueDate>
+  <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+</Invoice>
+"""
+    imap = FakeImapConnection({b"1": _raw_email(
+        attachment_name="rechnung.xml", attachment_content=xml,
+        attachment_subtype=subtype,
+    )})
+    result = ProcessEmailImportSource(
+        source=source, imap_factory=lambda _settings: imap,
+    ).execute()
+    assert result.imported_documents == 1
+    document = Document.objects.get(tenant=tenant)
+    assert document.einvoice_data["invoice_number"] == "XR-4711"
+    original = document.files.get(file_kind="original")
+    client.force_login(get_user_model().objects.create_superuser(username="admin"))
+    detail = client.get(reverse("documents:detail", args=[tenant.slug, document.id]))
+    assert detail.status_code == 200
+    assert "Rechnungsvorschau" in detail.content.decode()
+    download = client.get(
+        reverse("documents:download", args=[tenant.slug, original.id]) + "?inline=1"
+    )
+    assert download["Content-Disposition"].startswith("attachment;")
+    assert b"".join(download.streaming_content) == xml
+
+
+@pytest.mark.django_db
 def test_process_email_import_source_handles_unprocessable_message(monkeypatch):
     sent_messages = []
     monkeypatch.setattr(
@@ -1804,6 +1897,12 @@ def test_tenant_admin_can_create_folder_and_email_import_source_settings(client)
             "email_unprocessable_reply_once_per_sender": "on",
             "email_unprocessable_reply_subject": "Import nicht möglich",
             "email_unprocessable_reply_body": "Bitte senden Sie einen Anhang.",
+            "email_no_einvoice_enabled": "on",
+            "email_no_einvoice_process": "on",
+            "email_no_einvoice_action": "move",
+            "email_no_einvoice_move_to": "Archiv/Formatprüfung",
+            "email_no_einvoice_reply_enabled": "on",
+            "email_no_einvoice_reply_body": "Bitte senden Sie eine E-Rechnung.",
             "is_active": "on",
         },
     )
@@ -1811,6 +1910,10 @@ def test_tenant_admin_can_create_folder_and_email_import_source_settings(client)
     assert response.status_code == 302
     source = ImportSource.objects.get(name="Rechnungsmail")
     assert source.settings["email"]["host"] == "imap.example.test"
+    assert source.settings["email"]["no_einvoice_enabled"] is True
+    assert source.settings["email"]["no_einvoice_process"] is True
+    assert source.settings["email"]["no_einvoice_action"] == "move"
+    assert source.settings["email"]["no_einvoice_move_to"] == "Archiv/Formatprüfung"
     assert source.settings["email"]["password"] == "mail-secret"
     assert source.settings["email"]["processed_action"] == "delete"
     assert source.settings["email"]["move_processed_to"] == ""

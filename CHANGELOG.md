@@ -6,6 +6,8 @@
 
 ### Neuerungen
 
+- XRechnungen als XML können per E-Mail importiert und in der Dokumentenansicht gelesen werden. Die Original-XML bleibt herunterladbar.
+- Der Mailimport kann Belege ohne erkannte E-Rechnung gesondert behandeln, Absender informieren und den Beleg auf Wunsch trotzdem importieren.
 - Workflow-Schritte können immer, nur mit oder nur ohne erkannte E-Rechnung ausgeführt werden. Übersprungene Schritte erscheinen im Dokumenten-Log.
 
 ## Build 20261122-2159

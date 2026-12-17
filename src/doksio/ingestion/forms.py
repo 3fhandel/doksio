@@ -370,6 +370,50 @@ class ImportSourceForm(forms.Form):
         required=False,
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 4}),
     )
+    email_no_einvoice_enabled = forms.BooleanField(
+        label="Belege ohne erkannte E-Rechnung gesondert behandeln",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    email_no_einvoice_process = forms.BooleanField(
+        label="Beleg dennoch verarbeiten",
+        required=False,
+        initial=True,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    email_no_einvoice_action = forms.ChoiceField(
+        label="Aktion",
+        choices=EMAIL_ACTION_CHOICES,
+        required=False,
+        initial="keep",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    email_no_einvoice_move_to = forms.CharField(
+        label="Zielordner",
+        required=False,
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    email_no_einvoice_reply_enabled = forms.BooleanField(
+        label="Antwort senden",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    email_no_einvoice_reply_once_per_sender = forms.BooleanField(
+        label="Pro Absender nur einmal senden",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    email_no_einvoice_reply_subject = forms.CharField(
+        label="Betreff",
+        required=False,
+        initial="Bitte senden Sie eine E-Rechnung",
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    email_no_einvoice_reply_body = forms.CharField(
+        label="Antworttext",
+        required=False,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4}),
+    )
     auto_start_ocr = forms.BooleanField(
         label="OCR automatisch starten",
         required=False,
@@ -427,6 +471,14 @@ class ImportSourceForm(forms.Form):
         folder = settings.get("folder", {})
         email = settings.get("email", {})
         return {
+            **{
+                f"email_no_einvoice_{key}": email[f"no_einvoice_{key}"]
+                for key in (
+                    "enabled", "process", "action", "move_to", "reply_enabled",
+                    "reply_once_per_sender", "reply_subject", "reply_body",
+                )
+                if f"no_einvoice_{key}" in email
+            },
             "name": source.name,
             "source_type": source.source_type,
             "target_strategy": source.target_strategy,
@@ -594,6 +646,23 @@ class ImportSourceForm(forms.Form):
                 )
 
         if source_type == ImportSource.SourceType.EMAIL:
+            if cleaned_data.get("email_no_einvoice_enabled"):
+                if (
+                    cleaned_data.get("email_no_einvoice_action") == "move"
+                    and not cleaned_data.get("email_no_einvoice_move_to")
+                ):
+                    self.add_error(
+                        "email_no_einvoice_move_to",
+                        "Für Verschieben ist ein Zielordner erforderlich.",
+                    )
+                if (
+                    cleaned_data.get("email_no_einvoice_reply_enabled")
+                    and not cleaned_data.get("email_no_einvoice_reply_body")
+                ):
+                    self.add_error(
+                        "email_no_einvoice_reply_body",
+                        "Für automatische Antworten ist ein Antworttext erforderlich.",
+                    )
             for field_name in [
                 "email_host",
                 "email_port",
@@ -714,6 +783,30 @@ class ImportSourceForm(forms.Form):
                     ],
                     "unprocessable_action": self.cleaned_data[
                         "email_unprocessable_action"
+                    ],
+                    "no_einvoice_enabled": self.cleaned_data[
+                        "email_no_einvoice_enabled"
+                    ],
+                    "no_einvoice_process": self.cleaned_data[
+                        "email_no_einvoice_process"
+                    ],
+                    "no_einvoice_action": self.cleaned_data[
+                        "email_no_einvoice_action"
+                    ] or "keep",
+                    "no_einvoice_move_to": self.cleaned_data[
+                        "email_no_einvoice_move_to"
+                    ],
+                    "no_einvoice_reply_enabled": self.cleaned_data[
+                        "email_no_einvoice_reply_enabled"
+                    ],
+                    "no_einvoice_reply_once_per_sender": self.cleaned_data[
+                        "email_no_einvoice_reply_once_per_sender"
+                    ],
+                    "no_einvoice_reply_subject": self.cleaned_data[
+                        "email_no_einvoice_reply_subject"
+                    ],
+                    "no_einvoice_reply_body": self.cleaned_data[
+                        "email_no_einvoice_reply_body"
                     ],
                     "unprocessable_move_to": self.cleaned_data[
                         "email_unprocessable_move_to"

@@ -12,6 +12,7 @@ ZUGFERD_FILENAMES = {
     "zugferd.xml",
     "xrechnung.xml",
 }
+XML_INVOICE_CONTENT_TYPES = {"application/xml", "text/xml"}
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,25 @@ class ExtractedEInvoice:
     source_filename: str
     raw_xml: str
     data: dict
+
+
+def extract_einvoice_from_file(
+    file_obj: BinaryIO, content_type: str, filename: str
+) -> ExtractedEInvoice | None:
+    if content_type == "application/pdf":
+        return extract_einvoice_from_pdf(file_obj)
+    if content_type not in XML_INVOICE_CONTENT_TYPES:
+        return None
+
+    content = file_obj.read()
+    data = parse_invoice_xml(content)
+    if not data.get("invoice_number"):
+        return None
+    return ExtractedEInvoice(
+        source_filename=filename,
+        raw_xml=_decode_xml(content),
+        data={"source": "xml", "source_filename": filename, **data},
+    )
 
 
 def extract_einvoice_from_pdf(file_obj: BinaryIO) -> ExtractedEInvoice | None:
@@ -96,10 +116,17 @@ def _attachment_from_facturx_value(value) -> tuple[str, bytes] | None:
     return None
 
 
-def parse_invoice_xml(raw_xml: str) -> dict:
+class _InvoiceTreeBuilder(ElementTree.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        raise ElementTree.ParseError("Invoice XML must not contain a DTD")
+
+
+def parse_invoice_xml(raw_xml: str | bytes) -> dict:
     try:
-        root = ElementTree.fromstring(raw_xml)
-    except ElementTree.ParseError:
+        root = ElementTree.fromstring(
+            raw_xml, parser=ElementTree.XMLParser(target=_InvoiceTreeBuilder())
+        )
+    except (ElementTree.ParseError, LookupError, ValueError):
         return {}
 
     root_name = _local_name(root.tag)

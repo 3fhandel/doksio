@@ -184,7 +184,7 @@
                 <img class="document-preview-image" src="{% url 'documents:download' document.tenant.slug preview_file.id %}?inline=1" alt="{{ preview_file.original_filename }}" data-image-preview-img>
               </div>
             </div>
-          {% else %}
+          {% elif document.einvoice_data.source != "xml" %}
             <div class="document-preview-empty">
               <div>
                 <div class="fw-medium mb-1">Keine Live-Vorschau verfügbar</div>
@@ -206,9 +206,9 @@
           {% endif %}
 
           {% if document.einvoice_data %}
-            <details class="document-fulltext">
+            <details class="document-fulltext"{% if document.einvoice_data.source == "xml" %} open{% endif %}>
               <summary>
-                <span>eRechnung</span>
+                <span>{% if document.einvoice_data.source == "xml" %}Rechnungsvorschau{% else %}eRechnung{% endif %}</span>
                 <span class="text-secondary">
                   Daten erkannt
                 </span>

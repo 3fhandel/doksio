@@ -516,6 +516,20 @@ HELP_TOPICS = (
                 ),
             ),
             HelpSection(
+                title="Belege ohne erkannte E-Rechnung",
+                text=(
+                    "XRechnungen als XML werden als Originaldatei gespeichert und "
+                    "in der Dokumentenansicht lesbar dargestellt. Wenn du den "
+                    "Mailimport auf bestimmte Anhänge begrenzt, müssen Dateimuster "
+                    "und erlaubte MIME-Typen auch XML zulassen. "
+                    "Aktiviere die gesonderte Behandlung in der Mail-Importquelle. "
+                    "Mit „Beleg dennoch verarbeiten“ werden solche Anhänge weiterhin "
+                    "importiert. Du kannst eine Mailaktion und eine automatische "
+                    "Antwort festlegen. Bei gemischten Mails gilt die Aktion für die "
+                    "gesamte Nachricht. Erkannte E-Rechnungen werden importiert."
+                ),
+            ),
+            HelpSection(
                 title="Mail-Import abschließen",
                 text=(
                     "Für erfolgreich importierte und nicht importierbare Mails "

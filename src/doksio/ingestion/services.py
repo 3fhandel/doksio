@@ -36,6 +36,7 @@ from doksio.documents.services import (
     DuplicateDocumentError,
     SetDocumentTags,
 )
+from doksio.einvoices.zugferd import extract_einvoice_from_file
 from doksio.ingestion.models import (
     EmailAutoReplyRecipient,
     ImportJob,
@@ -891,7 +892,7 @@ class ProcessEmailImportSource:
                     "ignoriert: "
                     f"{', '.join(attachment_scan.ignored_filenames)}"
                 )
-            return self._handle_unprocessable_message(
+            return self._apply_special_message_policy(
                 connection=connection,
                 message_id=message_id,
                 email_settings=email_settings,
@@ -905,7 +906,24 @@ class ProcessEmailImportSource:
             + result.failed_attachments
         )
         result.matched_attachments += len(attachments)
+        without_einvoice = []
+        if email_settings.get("no_einvoice_enabled"):
+            without_einvoice = [
+                attachment
+                for attachment in attachments
+                if extract_einvoice_from_file(
+                    BytesIO(attachment.content),
+                    attachment.content_type,
+                    attachment.filename,
+                ) is None
+            ]
         for attachment in attachments:
+            if (
+                not email_settings.get("no_einvoice_process", True)
+                and attachment in without_einvoice
+            ):
+                result.ignored_attachments += 1
+                continue
             self._import_attachment(
                 attachment=attachment,
                 message=message,
@@ -918,6 +936,15 @@ class ProcessEmailImportSource:
             + result.duplicate_documents
             + result.failed_attachments
         )
+        if without_einvoice and result.failed_attachments == before_failures:
+            return self._apply_special_message_policy(
+                connection=connection,
+                message_id=message_id,
+                email_settings=email_settings,
+                message=message,
+                prefix="no_einvoice",
+                reply_type=EmailAutoReplyRecipient.ReplyType.NO_EINVOICE,
+            )
         if after_processed == before_processed:
             result.failed_attachments += len(attachments)
             result.errors.append(
@@ -1033,15 +1060,17 @@ class ProcessEmailImportSource:
             connection.store(message_id, "+FLAGS", "\\Seen")
         return False
 
-    def _handle_unprocessable_message(
+    def _apply_special_message_policy(
         self,
         *,
         connection,
         message_id: bytes,
         email_settings: dict,
         message: ParsedEmailMessage,
+        prefix: str = "unprocessable",
+        reply_type: str = EmailAutoReplyRecipient.ReplyType.UNPROCESSABLE,
     ) -> bool:
-        action = email_settings.get("unprocessable_action", "keep")
+        action = email_settings.get(f"{prefix}_action", "keep")
         deletion_requested = False
         if action == "mark_seen":
             connection.store(message_id, "+FLAGS", "\\Seen")
@@ -1049,20 +1078,20 @@ class ProcessEmailImportSource:
             self._delete_message(connection, message_id)
             deletion_requested = True
         elif action == "move":
-            move_to = email_settings.get("unprocessable_move_to", "").strip()
+            move_to = email_settings.get(f"{prefix}_move_to", "").strip()
             if move_to:
                 self._copy_to_mailbox(connection, message_id, move_to)
                 self._delete_message(connection, message_id)
                 deletion_requested = True
-        if email_settings.get("unprocessable_reply_enabled"):
+        if email_settings.get(f"{prefix}_reply_enabled"):
             _send_email_import_reply(
                 source=self.source,
                 original_message=message,
-                subject=email_settings.get("unprocessable_reply_subject", ""),
-                body=email_settings.get("unprocessable_reply_body", ""),
-                reply_type=EmailAutoReplyRecipient.ReplyType.UNPROCESSABLE,
+                subject=email_settings.get(f"{prefix}_reply_subject", ""),
+                body=email_settings.get(f"{prefix}_reply_body", ""),
+                reply_type=reply_type,
                 once_per_sender=email_settings.get(
-                    "unprocessable_reply_once_per_sender",
+                    f"{prefix}_reply_once_per_sender",
                     False,
                 ),
             )

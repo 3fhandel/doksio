@@ -2838,14 +2838,21 @@ class CreateDocumentFromUpload:
         document: Document,
         document_file: DocumentFile,
     ) -> None:
-        if document_file.content_type != "application/pdf":
-            return
+        from doksio.einvoices.zugferd import (
+            XML_INVOICE_CONTENT_TYPES,
+            extract_einvoice_from_file,
+        )
 
-        from doksio.einvoices.zugferd import extract_einvoice_from_pdf
+        if document_file.content_type not in XML_INVOICE_CONTENT_TYPES | {
+            "application/pdf"
+        }:
+            return
 
         try:
             with default_storage.open(document_file.storage_key, "rb") as stored_file:
-                extracted_invoice = extract_einvoice_from_pdf(stored_file)
+                extracted_invoice = extract_einvoice_from_file(
+                    stored_file, document_file.content_type, document_file.original_filename
+                )
         except Exception:
             return
 

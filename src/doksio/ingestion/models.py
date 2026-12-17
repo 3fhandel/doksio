@@ -188,6 +188,7 @@ class EmailAutoReplyRecipient(models.Model):
     class ReplyType(models.TextChoices):
         SUCCESS = "success", "Erfolgreicher Import"
         UNPROCESSABLE = "unprocessable", "Nicht importierbare Mail"
+        NO_EINVOICE = "no_einvoice", "Keine erkannte E-Rechnung"
 
     tenant = models.ForeignKey(
         "tenancy.Tenant",

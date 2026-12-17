@@ -294,6 +294,52 @@
               {{ form.email_unprocessable_reply_body.errors }}
             </div>
           </div>
+          <hr class="my-4">
+          <h3 class="h6 mb-3">Keine erkannte E-Rechnung</h3>
+          <div class="row g-3">
+            <div class="col-12">
+              <div class="form-check">
+                {{ form.email_no_einvoice_enabled }}
+                {{ form.email_no_einvoice_enabled.label_tag }}
+              </div>
+              <div class="form-check">
+                {{ form.email_no_einvoice_process }}
+                {{ form.email_no_einvoice_process.label_tag }}
+              </div>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="{{ form.email_no_einvoice_action.id_for_label }}">Aktion</label>
+              {{ form.email_no_einvoice_action }}
+              {{ form.email_no_einvoice_action.errors }}
+            </div>
+            <div class="col-md-7">
+              <label class="form-label" for="{{ form.email_no_einvoice_move_to.id_for_label }}">Zielordner</label>
+              {{ form.email_no_einvoice_move_to }}
+              {{ form.email_no_einvoice_move_to.errors }}
+            </div>
+            <div class="col-12">
+              <div class="d-flex flex-wrap gap-4">
+                <div class="form-check">
+                  {{ form.email_no_einvoice_reply_enabled }}
+                  <label class="form-check-label" for="{{ form.email_no_einvoice_reply_enabled.id_for_label }}">Antwort senden</label>
+                </div>
+                <div class="form-check">
+                  {{ form.email_no_einvoice_reply_once_per_sender }}
+                  <label class="form-check-label" for="{{ form.email_no_einvoice_reply_once_per_sender.id_for_label }}">Pro Absender nur einmal senden</label>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="{{ form.email_no_einvoice_reply_subject.id_for_label }}">Betreff</label>
+              {{ form.email_no_einvoice_reply_subject }}
+              {{ form.email_no_einvoice_reply_subject.errors }}
+            </div>
+            <div class="col-md-7">
+              <label class="form-label" for="{{ form.email_no_einvoice_reply_body.id_for_label }}">Antworttext</label>
+              {{ form.email_no_einvoice_reply_body }}
+              {{ form.email_no_einvoice_reply_body.errors }}
+            </div>
+          </div>
     </section>
 
     <section class="app-card p-4 mb-3">
