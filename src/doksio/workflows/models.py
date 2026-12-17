@@ -58,6 +58,11 @@ class WorkflowTemplate(models.Model):
 class WorkflowStep(models.Model):
     """One ordered step inside a workflow template."""
 
+    class Condition(models.TextChoices):
+        ALWAYS = "always", "Immer"
+        WITH_EINVOICE = "with_einvoice", "Nur mit erkannter E-Rechnung"
+        WITHOUT_EINVOICE = "without_einvoice", "Nur ohne erkannte E-Rechnung"
+
     class StepType(models.TextChoices):
         TASK = "task", "Aufgabe"
         APPROVAL = "approval", "Freigabe"
@@ -135,6 +140,9 @@ class WorkflowStep(models.Model):
         default=CommentPolicy.OPTIONAL,
     )
     requires_completion_confirmation = models.BooleanField(default=False)
+    condition = models.CharField(
+        max_length=40, choices=Condition.choices, default=Condition.ALWAYS
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

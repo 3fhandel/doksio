@@ -6,6 +6,14 @@
 
 ### Neuerungen
 
+- Workflow-Schritte können immer, nur mit oder nur ohne erkannte E-Rechnung ausgeführt werden. Übersprungene Schritte erscheinen im Dokumenten-Log.
+
+## Build 20261122-2159
+
+**Datum/Uhrzeit:** 22.11.2026, 21:59 Uhr
+
+### Neuerungen
+
 - Eine standardmäßig aktive Wochenübersicht informiert montags per E-Mail über offene Aufgaben, erledigte Schritte, Wiedervorlagen und ungelesene Benachrichtigungen.
 
 ### Änderungen

@@ -101,6 +101,14 @@ class WorkflowTemplateForm(forms.Form):
 
 
 class WorkflowStepForm(forms.Form):
+    condition = forms.ChoiceField(
+        label="Schritt ausführen",
+        choices=WorkflowStep.Condition.choices,
+        initial=WorkflowStep.Condition.ALWAYS,
+        required=False,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
     def __init__(self, *args, tenant: Tenant, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.fields["assigned_role"].queryset = TenantRole.objects.filter(

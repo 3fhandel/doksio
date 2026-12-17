@@ -356,6 +356,10 @@ HELP_TOPICS = (
                 "Schritte besitzt."
             ),
             "Abgeschlossene Schritte bleiben im Dokumenten-Log nachvollziehbar.",
+            (
+                "Im Dokumenten-Log siehst du auch, welche Schritte wegen einer "
+                "Bedingung übersprungen wurden."
+            ),
         ),
     ),
     HelpTopic(
@@ -531,6 +535,15 @@ HELP_TOPICS = (
                     "aktiv. Rechte und Boxen können über die durchsuchbaren "
                     "Auswahllisten festgelegt werden. In einer bestehenden Rolle "
                     "siehst du außerdem die aktuell zugeordneten Benutzer."
+                ),
+            ),
+            HelpSection(
+                title="Workflow-Schritte mit Bedingungen",
+                text=(
+                    "Unter „Schritt ausführen“ legst du fest, ob ein Schritt immer, "
+                    "nur mit oder nur ohne erkannte E-Rechnung ausgeführt wird. "
+                    "So kannst du bei Bedarf eine Aufgabe zur Klärung des "
+                    "Rechnungsformats einplanen."
                 ),
             ),
             HelpSection(

@@ -827,9 +827,10 @@
                       <div class="document-timeline-main">
                         <div class="document-timeline-title">{{ entry.label }}</div>
                         <div class="document-timeline-detail">
-                          {% if event.event_type == "workflow_task.completed" %}
+                          {% if event.event_type == "workflow_task.completed" or event.event_type == "workflow_step.skipped" %}
                             {{ event.data.workflow_template_name|default:"Workflow" }}
                             {% if event.data.step_name %} · {{ event.data.step_name }}{% endif %}
+                            {% if event.data.condition_label %} · {{ event.data.condition_label }}{% endif %}
                           {% elif event.event_type == "workflow_instance.started" %}
                             {{ event.data.template_name|default:"Workflow" }}
                           {% elif event.event_type == "document_file.stored" %}

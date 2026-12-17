@@ -131,12 +131,39 @@ def _document_relation_step_is_satisfied(
     )
 
 
+_STEP_CONDITIONS = {
+    WorkflowStep.Condition.ALWAYS: lambda document: True,
+    WorkflowStep.Condition.WITH_EINVOICE: lambda document: bool(document.einvoice_data),
+    WorkflowStep.Condition.WITHOUT_EINVOICE: (
+        lambda document: not document.einvoice_data
+    ),
+}
+
+
 def _advance_instance_to_step(
     *,
     instance: WorkflowInstance,
     step: WorkflowStep | None,
     actor=None,
 ) -> None:
+    while step is not None and not _STEP_CONDITIONS[step.condition](instance.document):
+        RecordAuditEvent(
+            tenant=instance.tenant,
+            actor=actor,
+            event_type="workflow_step.skipped",
+            object_type="workflows.WorkflowStep",
+            object_id=str(step.id),
+            data={
+                "instance_id": instance.id,
+                "document_id": instance.document_id,
+                "workflow_template_name": instance.template.name,
+                "step_id": step.id,
+                "step_name": step.name,
+                "condition_label": step.get_condition_display(),
+            },
+        ).execute()
+        step = _next_step(step)
+
     if step is None:
         instance.status = WorkflowInstance.Status.COMPLETED
         instance.current_step = None
@@ -461,6 +488,7 @@ class CreateWorkflowStep:
     comment_policy: str = WorkflowStep.CommentPolicy.OPTIONAL
     requires_completion_confirmation: bool = False
     actor: get_user_model() | None = None
+    condition: str = WorkflowStep.Condition.ALWAYS
 
     @transaction.atomic
     def execute(self) -> WorkflowStep:
@@ -499,6 +527,7 @@ class CreateWorkflowStep:
             instructions=self.instructions,
             sort_order=self.sort_order,
             comment_policy=self.comment_policy,
+            condition=WorkflowStep.Condition(self.condition),
             requires_completion_confirmation=(
                 self.requires_completion_confirmation
                 if self.step_type
@@ -566,6 +595,7 @@ class UpdateWorkflowStep:
     comment_policy: str = WorkflowStep.CommentPolicy.OPTIONAL
     requires_completion_confirmation: bool = False
     actor: get_user_model() | None = None
+    condition: str | None = None
 
     @transaction.atomic
     def execute(self) -> WorkflowStep:
@@ -602,6 +632,8 @@ class UpdateWorkflowStep:
         self.step.instructions = self.instructions
         self.step.sort_order = self.sort_order
         self.step.comment_policy = self.comment_policy
+        if self.condition is not None:
+            self.step.condition = WorkflowStep.Condition(self.condition)
         self.step.requires_completion_confirmation = (
             self.requires_completion_confirmation
             if self.step_type
@@ -636,6 +668,7 @@ class UpdateWorkflowStep:
                 "instructions",
                 "sort_order",
                 "comment_policy",
+                "condition",
                 "requires_completion_confirmation",
                 "min_related_documents",
                 "related_document_requires_completed_workflow",
@@ -840,8 +873,10 @@ class StartWorkflowForDocument:
                 "template_id": self.template.id,
                 "template_name": self.template.name,
                 "document_id": self.document.id,
-                "current_step_id": first_step.id if first_step else None,
-                "current_step_name": first_step.name if first_step else None,
+                "current_step_id": instance.current_step_id,
+                "current_step_name": (
+                    instance.current_step.name if instance.current_step else None
+                ),
             },
         ).execute()
         return instance

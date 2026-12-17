@@ -36,6 +36,11 @@
           {{ form.instructions.errors }}
         </div>
         <div class="col-md-6">
+          <label class="form-label" for="{{ form.condition.id_for_label }}">{{ form.condition.label }}</label>
+          {{ form.condition }}
+          {{ form.condition.errors }}
+        </div>
+        <div class="col-md-6">
           <label class="form-label" for="{{ form.comment_policy.id_for_label }}">{{ form.comment_policy.label }}</label>
           {{ form.comment_policy }}
           {{ form.comment_policy.errors }}

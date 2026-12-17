@@ -57,6 +57,83 @@ def _create_document(tenant, space, title="Invoice 4711"):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("has_einvoice", [False, True])
+def test_step_conditions_at_start_and_after_completion(has_einvoice, client):
+    tenant = Tenant.objects.create(name="Acme", slug="acme")
+    space = CreateDocumentSpace(tenant=tenant, name="Rechnungen").execute()
+    document = _create_document(tenant, space)
+    if has_einvoice:
+        document.einvoice_data = {"invoice_number": "4711"}
+        document.save(update_fields=["einvoice_data"])
+    actor = get_user_model().objects.create_superuser(username="admin")
+    template = CreateWorkflowTemplate(
+        tenant=tenant, name="Prüfen", slug="pruefen"
+    ).execute()
+    condition = WorkflowStep.Condition
+    skipped = condition.WITHOUT_EINVOICE if has_einvoice else condition.WITH_EINVOICE
+    matched = condition.WITH_EINVOICE if has_einvoice else condition.WITHOUT_EINVOICE
+    steps = [
+        CreateWorkflowStep(
+            template=template, name=name, step_type="task",
+            sort_order=order, condition=rule,
+        ).execute()
+        for order, (name, rule) in enumerate([
+            ("Start überspringen", skipped),
+            ("Format prüfen", matched),
+            ("Mitte überspringen", skipped),
+            ("Immer prüfen", condition.ALWAYS),
+            ("Ende überspringen", skipped),
+        ])
+    ]
+    instance = StartWorkflowForDocument(template=template, document=document).execute()
+    for step in (steps[1], steps[3]):
+        instance.refresh_from_db()
+        assert instance.current_step_id == step.id
+        task = instance.tasks.get(status=WorkflowTask.Status.OPEN)
+        assert task.step_id == step.id
+        CompleteWorkflowTask(task=task, actor=actor).execute()
+
+    instance.refresh_from_db()
+    assert instance.current_step_id is None
+    assert instance.status == WorkflowInstance.Status.COMPLETED
+    assert instance.tasks.count() == 2
+    assert list(
+        AuditEvent.objects.filter(event_type="workflow_step.skipped")
+        .order_by("id").values_list("data__step_id", flat=True)
+    ) == [steps[index].id for index in (0, 2, 4)]
+    client.force_login(actor)
+    response = client.get(
+        reverse("documents:detail", args=[tenant.slug, document.id])
+    )
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert content.count("Workflow-Schritt übersprungen") == 3
+    assert "Mitte überspringen" in content
+
+
+@pytest.mark.django_db
+def test_workflow_with_only_skipped_steps_completes_immediately():
+    tenant = Tenant.objects.create(name="Acme", slug="acme")
+    space = CreateDocumentSpace(tenant=tenant, name="Rechnungen").execute()
+    document = _create_document(tenant, space)
+    template = CreateWorkflowTemplate(
+        tenant=tenant, name="Prüfen", slug="pruefen"
+    ).execute()
+    CreateWorkflowStep(
+        template=template, name="E-Rechnung prüfen", step_type="approval",
+        condition=WorkflowStep.Condition.WITH_EINVOICE,
+    ).execute()
+
+    instance = StartWorkflowForDocument(template=template, document=document).execute()
+
+    assert instance.status == WorkflowInstance.Status.COMPLETED
+    assert instance.completed_at is not None
+    assert instance.current_step_id is None
+    assert not instance.tasks.exists()
+    assert AuditEvent.objects.filter(event_type="workflow_step.skipped").count() == 1
+
+
+@pytest.mark.django_db
 def test_start_workflow_creates_instance_and_first_task():
     tenant = Tenant.objects.create(name="Acme GmbH", slug="acme")
     roles = EnsureDefaultTenantRoles(tenant=tenant).execute()
@@ -544,6 +621,7 @@ def test_workflow_settings_create_template_and_step(client):
             "sort_order": "10",
             "comment_policy": WorkflowStep.CommentPolicy.REQUIRED,
             "requires_completion_confirmation": "on",
+            "condition": WorkflowStep.Condition.WITHOUT_EINVOICE,
             "relation_picker_default_workflow_status": (
                 WorkflowStep.RelationPickerWorkflowStatus.ANY
             ),
@@ -556,6 +634,7 @@ def test_workflow_settings_create_template_and_step(client):
     assert step.assigned_role == roles["member"]
     assert step.comment_policy == WorkflowStep.CommentPolicy.REQUIRED
     assert step.requires_completion_confirmation is True
+    assert step.condition == WorkflowStep.Condition.WITHOUT_EINVOICE
 
     response = client.get(
         reverse(
@@ -594,6 +673,7 @@ def test_workflow_settings_create_template_and_step(client):
     assert 'data-step-type-section="require_document_relation"' in step_content
     assert 'data-step-type-section="task approval"' in step_content
     assert 'name="requires_completion_confirmation"' in step_content
+    assert '<option value="without_einvoice" selected>' in step_content
     assert "checked" in step_content
     assert "workflow-step-form.js" in step_content
 

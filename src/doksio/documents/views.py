@@ -236,6 +236,7 @@ DOCUMENT_LOG_EVENT_LABELS = {
     "workflow_instance.started": "Workflow gestartet",
     "workflow_instance.cancelled": "Workflow abgebrochen",
     "workflow_task.completed": "Workflow-Schritt erledigt",
+    "workflow_step.skipped": "Workflow-Schritt übersprungen",
 }
 
 PDF_PREVIEW_CONTENT_TYPES = {"application/pdf"}
