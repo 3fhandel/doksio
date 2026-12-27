@@ -21,6 +21,10 @@
 
 ### Änderungen
 
+- In der Artikeldatenbank öffnet ein Klick auf den gelb markierten Einzelpreis den Preisvergleich mit Prozentangabe und Link zur früheren Rechnung.
+
+- Gutschriften werden mit der letzten passenden Rechnung verglichen, dienen aber selbst nie als Preisreferenz.
+
 - Die eRechnung zeigt den aktuellen Nettopreis je ganzer Einheit. Rechnungsrabatte werden anteilig eingerechnet und bei den Summen ausgewiesen. Hellgraue Positionen haben keinen Vergleichspreis.
 
 - Bei Preisänderungen ist die ganze Rechnungszeile gelb. Rote und grüne Pfeile zeigen die Richtung. Ein Klick auf den Preis öffnet den Vergleich mit Link zum früheren Beleg.

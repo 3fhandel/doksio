@@ -1,0 +1,13 @@
+<button class="invoice-price" type="button" aria-expanded="false" aria-controls="price-info-{{ forloop.counter }}">
+  <span class="{% if line.increased %}text-danger{% else %}text-success{% endif %}" aria-hidden="true">{% if line.increased %}↑{% else %}↓{% endif %}</span>
+  <span class="visually-hidden">Preis {% if line.increased %}gestiegen{% else %}gesunken{% endif %}, Vergleich anzeigen</span>
+  {{ price }}
+</button>
+<div popover="auto" class="invoice-price-info" id="price-info-{{ forloop.counter }}">
+  <strong>Netto je {{ line.unit }}</strong>
+  <div>Zuvor {{ previous }} {{ currency }}</div>
+  <div>Jetzt {{ price }} {{ currency }}
+    {% if line.percent != None %}<strong>({% if line.increased %}+{% endif %}{{ line.percent|floatformat:2 }} %)</strong>{% endif %}
+  </div>
+  <a target="_blank" rel="noopener" href="{% url 'documents:detail' tenant_slug line.previous_document %}">Rechnung {{ line.previous_number }} vom {{ line.previous_date|date:"d.m.Y" }}</a>
+</div>

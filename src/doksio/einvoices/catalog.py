@@ -162,7 +162,7 @@ def highlight_page(lines, visible):
         for p in lines
         if p.article_key
         and p.unit
-        and p.invoice.comparable
+        and p.invoice.can_compare_prices
         and p.quantity
         and p.quantity > 0
         and p.price is not None
@@ -217,6 +217,8 @@ def highlight_page(lines, visible):
                 line.previous_number = ref["invoice__number"]
                 line.previous_date = ref["invoice__issued"]
                 line.previous_document = ref["invoice__document_id"]
+                line.increased = line.price > price
+                line.percent = (line.price - price) * 100 / price if price else None
 
 
 def highlight_changes(document, user, tenant, rows):
@@ -227,7 +229,7 @@ def highlight_changes(document, user, tenant, rows):
     )
     if not invoice:
         return "Diese Rechnung ist noch nicht in der Artikeldatenbank erfasst."
-    if not invoice.comparable:
+    if not invoice.can_compare_prices:
         return "Für diesen Beleg ist kein Preisvergleich möglich."
     for row in rows:
         row["unmatched"] = True
@@ -259,10 +261,8 @@ def highlight_changes(document, user, tenant, rows):
                 previous_number=line.previous_number,
                 previous_date=line.previous_date,
                 previous_document=line.previous_document,
-                increased=line.price > line.previous,
-                percent=(line.price - line.previous) * 100 / line.previous
-                if line.previous
-                else None,
+                increased=line.increased,
+                percent=line.percent,
             )
     if not compared:
         return (

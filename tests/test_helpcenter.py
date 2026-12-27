@@ -113,6 +113,8 @@ def test_help_overview_shows_administration_to_tenant_admin(client):
     assert response.status_code == 200
     assert 'id="administration"' in content
     assert 'id="artikel"' in content
+    assert "Auch Gutschriften werden verglichen" in content
+    assert "In der Artikeldatenbank ist nur das Preisfeld gelb" in content
     assert "Speicher für E-Rechnungen" in content
     assert "Beträge in eRechnungen" in content
     settings = client.get(reverse("settings_einvoices", args=[tenant.slug]))

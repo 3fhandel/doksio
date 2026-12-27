@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_body %}<script src="{% static 'js/invoice-prices.js' %}"></script>{% endblock %}
 {% block title %}Artikeldatenbank | Doksio{% endblock %}
 {% block body %}
 <main class="app-page container-fluid px-4">
@@ -32,8 +34,12 @@
             <div class="text-secondary">{{ p.invoice.issued|date:"d.m.Y" }}</div></td>
           <td class="text-end text-nowrap">{{ p.quantity|floatformat:"-10"|default:"–" }} {{ p.unit }}</td>
           <td class="text-end text-nowrap fw-semibold{% if p.previous_number %} table-warning{% endif %}">
-            {{ p.display_price|default:"–" }} {{ p.invoice.currency }}
-            {% if p.previous_number %}<div class="small fw-normal">Zuvor {{ p.display_previous }} {{ p.invoice.currency }} · {{ p.previous_number }} vom {{ p.previous_date|date:"d.m.Y" }}</div>{% endif %}
+            {% if p.previous_number %}
+              {% include "includes/invoice_price.html" with line=p price=p.display_price previous=p.display_previous currency=p.invoice.currency tenant_slug=tenant.slug %}
+              {{ p.invoice.currency }}
+            {% else %}
+              {{ p.display_price|default:"–" }} {{ p.invoice.currency }}
+            {% endif %}
           </td>
           <td class="text-end text-nowrap">{{ p.display_net|default:"–" }} {{ p.invoice.currency }}</td>
         </tr>

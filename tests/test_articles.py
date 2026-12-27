@@ -33,8 +33,10 @@ def setup_catalog(client, db):
         box=space,
         sku="A1",
         name="Saft",
+        type_code="380",
     ):
         data = dict(
+            type_code=type_code,
             invoice_number=f"R-{day}",
             invoice_date=f"2026-10-{day:02}",
             seller_name=supplier,
@@ -60,6 +62,27 @@ def setup_catalog(client, db):
         return document
 
     return tenant, roles["admin"], purchase
+
+
+@pytest.mark.parametrize("credit_type", ["381", "261"])
+def test_credit_uses_but_never_replaces_purchase(client, setup_catalog, credit_type):
+    tenant, _, buy = setup_catalog
+    buy(1, [(2, "7.60")])
+    same = buy(2, [(1, "3.80")], type_code=credit_type)
+    changed = buy(3, [(1, "3.50")], type_code=credit_type)
+    later = buy(4, [(1, "3.80")])
+    response = client.get(reverse("articles", args=[tenant.slug]))
+    lines = {p.invoice.document_id: p for p in response.context["page"]}
+    for doc in (same, changed, later):
+        assert lines[doc.pk].previous == Decimal("3.80")
+        html = client.get(
+            reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+        ).content.decode()
+        assert "1 von 1 Positionen verglichen" in html
+        assert ("table-warning" in html) == (doc == changed)
+        if doc == changed:
+            assert "Rechnung R-1 vom 01.10.2026" in html
+    assert response.content.decode().count("invoice-unmatched") == 1
 
 
 def test_comparison(client, setup_catalog):
@@ -149,6 +172,13 @@ def test_price_popup_and_settings(setup_catalog, client):
     assert "↓" in html and "3.500,00" in html
     assert "Zuvor 4,00" in html and "Jetzt 3,50" in html
     assert "-12,50 %" in html
+    articles = client.get(reverse("articles", args=[tenant.slug])).content.decode()
+    assert '<tr class="table-warning">' not in articles
+    assert 'fw-semibold table-warning"' in articles
+    assert 'popover="auto"' in articles and "invoice-prices.js" in articles
+    assert "↓" in articles and "-12,50 %" in articles
+    assert "Zuvor 4,00" in articles and "Jetzt 3,50" in articles
+    assert reverse("documents:detail", args=[tenant.slug, old.pk]) in articles
     assert 'target="_blank"' in html
     assert reverse("documents:detail", args=[tenant.slug, old.pk]) in html
     assert (

@@ -27,7 +27,12 @@ class Invoice(models.Model):
     supplier = models.TextField()
     supplier_key = models.CharField(max_length=64)
     currency = models.CharField(max_length=8)
+    # Eligibility as a reference purchase, not as the current document.
     comparable = models.BooleanField()
+
+    @property
+    def can_compare_prices(self):
+        return bool(self.issued and self.number and len(self.currency) == 3)
 
     class Meta:
         indexes = [

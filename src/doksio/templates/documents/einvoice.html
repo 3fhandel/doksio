@@ -24,19 +24,7 @@
             <td>{{ line.quantity }} {{ line.unit }}</td>
             <td>
               {% if line.previous_number %}
-                <button class="invoice-price" type="button" aria-expanded="false" aria-controls="price-info-{{ forloop.counter }}">
-                  <span class="{% if line.increased %}text-danger{% else %}text-success{% endif %}" aria-hidden="true">{% if line.increased %}↑{% else %}↓{% endif %}</span>
-                  <span class="visually-hidden">Preis {% if line.increased %}gestiegen{% else %}gesunken{% endif %}, Vergleich anzeigen</span>
-                  {{ line.price|default:line.effective }}
-                </button>
-                <div popover="auto" class="invoice-price-info" id="price-info-{{ forloop.counter }}">
-                  <strong>Netto je {{ line.unit }}</strong>
-                  <div>Zuvor {{ line.previous }} {{ invoice.currency }}</div>
-                  <div>Jetzt {{ line.effective }} {{ invoice.currency }}
-                    {% if line.percent != None %}<strong>({% if line.increased %}+{% endif %}{{ line.percent|floatformat:2 }} %)</strong>{% endif %}
-                  </div>
-                  <a target="_blank" rel="noopener" href="{% url 'documents:detail' invoice.tenant_slug line.previous_document %}">Rechnung {{ line.previous_number }} vom {{ line.previous_date|date:"d.m.Y" }}</a>
-                </div>
+                {% include "includes/invoice_price.html" with price=line.effective previous=line.previous currency=invoice.currency tenant_slug=invoice.tenant_slug %}
               {% else %}{{ line.price }}{% endif %}
               {% if line.basis %}<div class="small">je {{ line.basis }} {{ line.unit }}</div>{% endif %}
             </td>
