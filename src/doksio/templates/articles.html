@@ -31,8 +31,11 @@
           <td><a href="{% url 'documents:detail' tenant.slug p.invoice.document_id %}">{{ p.invoice.number|default:"Zum Beleg" }}</a>
             <div class="text-secondary">{{ p.invoice.issued|date:"d.m.Y" }}</div></td>
           <td class="text-end text-nowrap">{{ p.quantity|floatformat:"-10"|default:"–" }} {{ p.unit }}</td>
-          <td class="text-end text-nowrap fw-semibold">{{ p.price|floatformat:"-8"|default:"–" }} {{ p.invoice.currency }}</td>
-          <td class="text-end text-nowrap">{{ p.net|floatformat:2|default:"–" }} {{ p.invoice.currency }}</td>
+          <td class="text-end text-nowrap fw-semibold{% if p.previous_number %} table-warning{% endif %}">
+            {{ p.display_price|default:"–" }} {{ p.invoice.currency }}
+            {% if p.previous_number %}<div class="small fw-normal">Zuvor {{ p.display_previous }} {{ p.invoice.currency }} · {{ p.previous_number }} vom {{ p.previous_date|date:"d.m.Y" }}</div>{% endif %}
+          </td>
+          <td class="text-end text-nowrap">{{ p.display_net|default:"–" }} {{ p.invoice.currency }}</td>
         </tr>
       {% empty %}<tr><td colspan="6" class="text-secondary py-4 text-center">Keine passenden Rechnungspositionen gefunden.</td></tr>{% endfor %}
       </tbody>

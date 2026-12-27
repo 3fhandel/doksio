@@ -24,7 +24,16 @@ def setup_catalog(client, db):
     TenantMembership.objects.create(tenant=tenant, user=user, role=roles["admin"])
     client.force_login(user)
 
-    def purchase(day, amounts, unit="C62", supplier="Alpha", currency="EUR", box=space):
+    def purchase(
+        day,
+        amounts,
+        unit="C62",
+        supplier="Alpha",
+        currency="EUR",
+        box=space,
+        sku="A1",
+        name="Saft",
+    ):
         data = dict(
             invoice_number=f"R-{day}",
             invoice_date=f"2026-10-{day:02}",
@@ -32,8 +41,8 @@ def setup_catalog(client, db):
             currency=currency,
             lines=[
                 dict(
-                    name="Saft",
-                    article="A1",
+                    name=name,
+                    article=sku,
                     unit=unit,
                     quantity=str(q),
                     total=str(n),
@@ -73,11 +82,39 @@ def test_comparison(client, setup_catalog):
         reverse("documents:einvoice", args=[tenant.slug, current.pk])
     ).content.decode()
     assert content.count("table-warning") == 2
+    assert "3 von 4 Positionen verglichen" in content
     assert content.count("Rechnung R-2 vom 02.10.2026") == 2
     assert "R-7" not in content
     response = client.get(reverse("articles", args=[tenant.slug]))
     assert response.context["page"].paginator.count == 10
     assert "R-7" not in response.content.decode()
+
+
+def test_sku_in_name_and_cent_rounding(client, setup_catalog):
+    tenant, _, purchase = setup_catalog
+
+    def buy(day, quantity, total, sku="54094"):
+        return purchase(
+            day,
+            [(quantity, total)],
+            unit="KGM",
+            sku="",
+            name=f"Art.-Nr.: {sku} Produkt {day}",
+        )
+
+    buy(1, 353, "1394.35")
+    rounded = buy(2, "553.5", "2186.33")
+    buy(3, 10, 10, "04094")
+    current = buy(4, 597, "2268.60")
+    url = reverse("articles", args=[tenant.slug])
+    response = client.get(url, {"start": "04.10.2026"})
+    assert "table-warning" in response.content.decode()
+    assert "R-2 vom 02.10.2026" in response.content.decode()
+    for doc, expected in [(rounded, 0), (current, 1)]:
+        content = client.get(
+            reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+        ).content.decode()
+        assert content.count("table-warning") == expected
 
 
 def test_filter_and_access(client, setup_catalog):
@@ -91,6 +128,37 @@ def test_filter_and_access(client, setup_catalog):
     assert Position.objects.count() == 2
     role.permissions.remove(role.permissions.get(code="articles.view"))
     assert client.get(url).status_code == 403
+    doc = Position.objects.first().invoice.document
+    content = client.get(
+        reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+    ).content.decode()
+    assert "fehlt das Recht" in content
+    assert "table-warning" not in content
+
+
+def test_price_popup_and_settings(setup_catalog, client):
+    tenant, _, buy = setup_catalog
+    old = buy(1, [(1, 4)])
+    current = buy(2, [(1000, "3500.00")])
+    url = reverse("settings_einvoices", args=[tenant.slug])
+    assert client.post(url, {"amount_format": "de", "decimals": "2"}).status_code == 302
+    viewer = reverse("documents:einvoice", args=[tenant.slug, current.pk])
+    html = client.get(viewer).content.decode()
+    assert '<tr class="table-warning">' in html
+    assert "↓" in html and "3.500,00" in html
+    assert "Zuvor 4,00" in html and "Jetzt 3,50" in html
+    assert "-12,50 %" in html
+    assert 'target="_blank"' in html
+    assert reverse("documents:detail", args=[tenant.slug, old.pk]) in html
+    assert (
+        "3,50 EUR"
+        in client.get(reverse("articles", args=[tenant.slug])).content.decode()
+    )
+    assert (
+        client.post(url, {"amount_format": "original", "decimals": ""}).status_code
+        == 302
+    )
+    assert "3500.00" in client.get(viewer).content.decode()
 
 
 def test_invoice_stats(setup_catalog, client, monkeypatch):

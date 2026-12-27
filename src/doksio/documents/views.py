@@ -3179,13 +3179,22 @@ def document_merge(
 
 def _invoice_for_viewer(document: Document, user) -> dict:
     from doksio.einvoices.catalog import highlight_changes
+    from doksio.einvoices.presentation import present_invoice
+    from doksio.einvoices.models import Invoice
     data = document.einvoice_data
-    if "lines" not in data:
-        data = _read_original_invoice(document) or data
+    if not Invoice.objects.filter(document=document).exists():
+        data = _read_original_invoice(document, index_missing=True) or data
+    elif "lines" not in data:
+        from doksio.einvoices.zugferd import parse_invoice_xml
+
+        xml = Invoice.objects.values_list("xml", flat=True).get(document=document)
+        data = parse_invoice_xml(bytes(xml)) or _read_original_invoice(document) or data
     invoice = data.copy()
     if "lines" in data:
-        invoice["lines"] = list(data["lines"])
-        highlight_changes(document, user, document.tenant, invoice["lines"])
+        invoice["lines"] = [dict(row) for row in data["lines"]]
+        invoice["comparison"] = highlight_changes(
+            document, user, document.tenant, invoice["lines"]
+        )
     date_text = data.get("invoice_date", "")
     for pattern in ("%Y%m%d", "%Y-%m-%d"):
         try:
@@ -3203,7 +3212,8 @@ def _invoice_for_viewer(document: Document, user) -> dict:
                 gross = Decimal(row["net_amount"]) + Decimal(row["tax_amount"])
                 amounts["gross_amount"] = format(gross, ".2f")
         invoice["tax_breakdown"].append(amounts)
-    return invoice
+    invoice["tenant_slug"] = document.tenant.slug
+    return present_invoice(invoice, document.tenant)
 
 
 def _delivery_references_for_document(document: Document) -> list[str]:
@@ -3216,7 +3226,7 @@ def _delivery_references_for_document(document: Document) -> list[str]:
     return _read_original_invoice(document).get("delivery_references", [])
 
 
-def _read_original_invoice(document: Document) -> dict:
+def _read_original_invoice(document: Document, *, index_missing=False) -> dict:
     from doksio.einvoices.zugferd import extract_einvoice_from_file
 
     original = _document_original_file(document)
@@ -3227,6 +3237,10 @@ def _read_original_invoice(document: Document) -> dict:
             invoice = extract_einvoice_from_file(
                 source, original.content_type, original.original_filename
             )
+        if invoice and index_missing:
+            from doksio.einvoices.catalog import index_invoice
+
+            index_invoice(document, invoice)
     except Exception:
         logger.exception("Could not read invoice for %s", document.id)
         return {}

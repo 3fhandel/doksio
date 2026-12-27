@@ -1,6 +1,23 @@
 from django.db import models
 
 
+class InvoiceSettings(models.Model):
+    tenant = models.OneToOneField("tenancy.Tenant", on_delete=models.CASCADE)
+    amount_format = models.CharField(
+        "Beträge darstellen",
+        max_length=12,
+        default="original",
+        choices=[("original", "Unverändert übernehmen"), ("de", "Deutsch (1.234,56)")],
+    )
+    decimals = models.PositiveSmallIntegerField(
+        "Rundung der Einzelpreise",
+        blank=True,
+        null=True,
+        choices=[(None, "Nicht runden"), (1, "1 Dezimalstelle")]
+        + [(n, f"{n} Dezimalstellen") for n in (0, 2, 3, 4, 5, 6, 7, 8)],
+    )
+
+
 class Invoice(models.Model):
     document = models.OneToOneField("documents.Document", on_delete=models.CASCADE)
     tenant = models.ForeignKey("tenancy.Tenant", on_delete=models.CASCADE)

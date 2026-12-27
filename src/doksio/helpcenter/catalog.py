@@ -524,14 +524,22 @@ HELP_TOPICS = (
             ),
             HelpSection(
                 title="Gelbe Preise lesen",
-                text="Im Reiter eRechnung markiert Gelb einen geänderten Nettopreis je Einheit. "
-                "Klappe den Hinweis für den früheren Preis, die Rechnung und das Datum auf. "
+                text="In der Artikeldatenbank und im Reiter eRechnung markiert Gelb "
+                "einen geänderten Nettopreis je Einheit. Cent-Rundungen zählen nicht. "
+                "Fehlt die Artikelnummer, sucht Doksio nach Angaben wie „Art.-Nr.: 123“ "
+                "im Positionstext. Auch Rechnungen außerhalb deiner Suchfilter zählen. "
+                "In der Rechnung bedeutet ein roter Pfeil einen Anstieg, ein grüner "
+                "eine Senkung. Klicke auf den Preis für den Vergleich in Prozent. "
+                "Der Link öffnet die frühere Rechnung in einem neuen Tab. Der Hinweis "
+                "schließt sich, wenn du ihn mit der Maus verlässt. "
                 "Doksio teilt das Positionsnetto durch die Menge. Rabatte und Zuschläge "
                 "der Position zählen mit, Beträge für die gesamte Rechnung nicht. "
                 "Verglichen wird die letzte sichtbare Rechnung nach Rechnungsdatum mit "
                 "gleichem Lieferanten, Artikelnummer, Einheit und Währung. Bei mehreren "
                 "Positionen auf dem früheren Beleg zählt deren Gesamtbetrag geteilt durch "
-                "die Gesamtmenge. Ohne passende Vergleichsdaten bleibt das Feld unmarkiert.",
+                "die Gesamtmenge. Über der Rechnungstabelle steht, wie viele Positionen verglichen "
+                "wurden. Ohne passende Vergleichsdaten bleibt das Feld unmarkiert. "
+                "Fehlen ältere Belege, kann die Administration sie unter Wartung nachtragen.",
             ),
         ),
     ),
@@ -692,6 +700,13 @@ HELP_TOPICS = (
                 ),
             ),
             HelpSection(
+                title="Beträge in eRechnungen",
+                text="Unter Einstellungen > eRechnungen wählst du für alle im Mandanten "
+                "das Zahlenformat und die Nachkommastellen der Einzelpreise. Die Anzeige "
+                "ändert sich auch in der Artikeldatenbank. Der Preisvergleich verwendet "
+                "weiterhin die ungerundeten Werte.",
+            ),
+            HelpSection(
                 title="Speicher für E-Rechnungen",
                 text="Im Status siehst du die zuletzt berechnete Größe der E-Rechnungsdatenbank "
                 "deines Mandanten. Der Indexanteil ist geschätzt. Die Dateien in der Ablage "
@@ -727,6 +742,7 @@ TOPICS_BY_SLUG = {topic.slug: topic for topic in HELP_TOPICS}
 
 CONTEXT_TOPIC_SLUGS = {
     ("", "articles"): "artikel",
+    ("", "settings_einvoices"): "administration",
     ("documents", "settings_invoices"): "administration",
     ("", "tenant_status"): "administration",
     ("documents", "dashboard"): "erste-schritte",

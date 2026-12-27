@@ -114,6 +114,9 @@ def test_help_overview_shows_administration_to_tenant_admin(client):
     assert 'id="administration"' in content
     assert 'id="artikel"' in content
     assert "Speicher für E-Rechnungen" in content
+    assert "Beträge in eRechnungen" in content
+    settings = client.get(reverse("settings_einvoices", args=[tenant.slug]))
+    assert settings.context["contextual_help_topic"].slug == "administration"
     response = client.get(reverse("articles", args=[tenant.slug]))
     assert response.context["contextual_help_topic"].slug == "artikel"
     assert 'id="stapelimport"' in content

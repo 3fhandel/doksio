@@ -1,15 +1,14 @@
 from datetime import date
 from decimal import Context, Decimal, InvalidOperation, localcontext
-from hashlib import sha256
 
 from django.db import transaction
-from django.db.models import F, Q, Window
-from django.db.models.functions import DenseRank
+from django.db.models import OuterRef, Q, Subquery
 
 from doksio.accounts.permissions import TenantPermissions
 from doksio.documents.models import Document
 from doksio.documents.policies import filter_documents_for_user, has_tenant_permission
 
+from .identifiers import key, labeled_sku
 from .models import Invoice, Position
 
 DECIMAL_CONTEXT = Context(prec=32)
@@ -33,10 +32,6 @@ def unit_price(net, quantity):
     with localcontext() as ctx:
         ctx.prec = 48
         return (net / quantity).quantize(Decimal("1e-8"))
-
-
-def key(*parts):
-    return sha256("\0".join(parts).encode()).hexdigest()
 
 
 @transaction.atomic
@@ -76,7 +71,9 @@ def index_invoice(document, extracted):
         return invoice
     positions = []
     for ordinal, row in enumerate(data.get("lines", [])):
-        sku = row.get("article", "").strip()
+        sku = row.get("article", "").strip() or labeled_sku(
+            row.get("name", ""), row.get("description", "")
+        )
         quantity = number(row.get("quantity"))
         net = number(row.get("total"))
         positions.append(
@@ -109,71 +106,123 @@ def visible_positions(user, tenant):
     )
 
 
+def price_changed(line, reference, amount, units, count):
+    if reference == line.price:
+        return False
+    # Each extended line amount may have been rounded by half a cent.
+    tolerance = Decimal("0.005") * (units + count * line.quantity)
+    return abs(line.net * units - amount * line.quantity) > tolerance
+
+
+def highlight_page(lines, visible):
+    candidates = [
+        p
+        for p in lines
+        if p.article_key
+        and p.unit
+        and p.invoice.comparable
+        and p.quantity
+        and p.quantity > 0
+        and p.price is not None
+        and p.price >= 0
+    ]
+    if not candidates:
+        return
+    # Look beyond the active page and filters, but never beyond visible invoices.
+    purchases = visible.filter(invoice__comparable=True, quantity__gt=0, price__gte=0)
+    earlier = purchases.filter(
+        Q(invoice__issued__lt=OuterRef("invoice__issued"))
+        | Q(
+            invoice__issued=OuterRef("invoice__issued"),
+            invoice__document_id__lt=OuterRef("invoice__document_id"),
+        ),
+        article_key=OuterRef("article_key"),
+        unit=OuterRef("unit"),
+        invoice__currency=OuterRef("invoice__currency"),
+    ).order_by("-invoice__issued", "-invoice__document_id")
+    prior = dict(
+        Position.objects.filter(pk__in=[p.pk for p in candidates])
+        .annotate(prior=Subquery(earlier.values("invoice_id")[:1]))
+        .values_list("pk", "prior")
+    )
+    refs = {}
+    for row in purchases.filter(
+        invoice_id__in=set(prior.values()),
+        article_key__in={p.article_key for p in candidates},
+    ).values(
+        "invoice_id",
+        "invoice__document_id",
+        "article_key",
+        "unit",
+        "net",
+        "quantity",
+        "invoice__number",
+        "invoice__issued",
+    ):
+        ref = refs.setdefault(
+            (row["invoice_id"], row["article_key"], row["unit"]),
+            dict(row, amount=0, units=0, count=0),
+        )
+        ref["amount"] += row["net"]
+        ref["units"] += row["quantity"]
+        ref["count"] += 1
+    for line in candidates:
+        ref = refs.get((prior.get(line.pk), line.article_key, line.unit))
+        if ref:
+            price = unit_price(ref["amount"], ref["units"])
+            line.previous = price
+            if price_changed(line, price, ref["amount"], ref["units"], ref["count"]):
+                line.previous_number = ref["invoice__number"]
+                line.previous_date = ref["invoice__issued"]
+                line.previous_document = ref["invoice__document_id"]
+
+
 def highlight_changes(document, user, tenant, rows):
+    if not has_tenant_permission(user, tenant, TenantPermissions.ARTICLES_VIEW):
+        return "Für den Preisvergleich fehlt das Recht „Artikeldatenbank anzeigen“."
     invoice = (
-        Invoice.objects.filter(document=document, tenant=tenant, comparable=True)
-        .defer("xml")
-        .first()
+        Invoice.objects.filter(document=document, tenant=tenant).defer("xml").first()
     )
     if not invoice:
-        return
+        return "Diese Rechnung ist noch nicht in der Artikeldatenbank erfasst."
+    if not invoice.comparable:
+        return "Für diesen Beleg ist kein Preisvergleich möglich."
     current = list(
-        invoice.position_set.exclude(article_key="")
+        invoice.position_set.select_related("invoice")
+        .defer("invoice__xml")
+        .exclude(article_key="")
         .exclude(unit="")
         .filter(quantity__gt=0, price__gte=0)
     )
     if not current:
-        return
-    # Rank invoices, not positions. Keep all lines of the last comparable purchase.
-    previous = (
-        visible_positions(user, tenant)
-        .filter(
-            Q(invoice__issued__lt=invoice.issued)
-            | Q(invoice__issued=invoice.issued, invoice__document_id__lt=document.pk),
-            invoice__supplier_key=invoice.supplier_key,
-            invoice__currency=invoice.currency,
-            invoice__comparable=True,
-            article_key__in={p.article_key for p in current},
-            quantity__gt=0,
-            price__gte=0,
+        return (
+            "Keine vergleichbaren Positionen mit Artikelnummer, Lieferant, "
+            "Menge, Einheit und Nettobetrag."
         )
-        .values(
-            "article_key",
-            "unit",
-            "invoice__number",
-            "invoice__issued",
-            "net",
-            "quantity",
-        )
-        .annotate(
-            rank=Window(
-                DenseRank(),
-                partition_by=[F("article_key"), F("unit")],
-                order_by=[
-                    F("invoice__issued").desc(),
-                    F("invoice__document_id").desc(),
-                ],
-            )
-        )
-        .filter(rank=1)
-    )
-    references = {}
-    for p in previous:
-        ref = references.setdefault(
-            (p["article_key"], p["unit"]), dict(p, amount=0, units=0)
-        )
-        ref["amount"] += p["net"]
-        ref["units"] += p["quantity"]
+    highlight_page(current, visible_positions(user, tenant))
+    compared = changed = 0
     for line in current:
-        ref = references.get((line.article_key, line.unit))
-        if not ref or line.ordinal >= len(rows):
+        if not hasattr(line, "previous") or line.ordinal >= len(rows):
             continue
-        price = unit_price(ref["amount"], ref["units"])
-        if price != line.price:
+        compared += 1
+        if hasattr(line, "previous_number"):
+            changed += 1
             rows[line.ordinal] = dict(
                 rows[line.ordinal],
                 effective=line.price,
-                previous=price,
-                previous_number=ref["invoice__number"],
-                previous_date=ref["invoice__issued"],
+                previous=line.previous,
+                previous_number=line.previous_number,
+                previous_date=line.previous_date,
+                previous_document=line.previous_document,
+                increased=line.price > line.previous,
+                percent=(line.price - line.previous) * 100 / line.previous
+                if line.previous
+                else None,
             )
+    if not compared:
+        return (
+            "Keine frühere sichtbare Rechnung mit passendem Artikel, "
+            "Lieferanten, Einheit und Währung."
+        )
+    changes = "1 Preisänderung" if changed == 1 else f"{changed} Preisänderungen"
+    return f"{compared} von {len(rows)} Positionen verglichen · {changes}"

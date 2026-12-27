@@ -2694,6 +2694,9 @@ def test_document_detail_shows_einvoice_tab(client):
 
     original_xml = bytes(Invoice.objects.get(document=document).xml)
     Invoice.objects.filter(document=document).delete()
+    assert "Apfelsaft" in client.get(url).content.decode()
+    assert bytes(Invoice.objects.get(document=document).xml) == original_xml
+    Invoice.objects.filter(document=document).delete()
     with patch("doksio.einvoices.tasks.refresh_statistics.delay"):
         index_batch(tenant.pk)
     restored = Invoice.objects.get(document=document)

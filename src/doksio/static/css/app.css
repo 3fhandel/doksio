@@ -3412,6 +3412,38 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.invoice-sheet tr.table-warning > td {
+  background-color: #fff0a8;
+  color: #452f00;
+  box-shadow: none;
+}
+
+.invoice-price {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.invoice-price-info {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: .8rem 1rem;
+  max-width: min(20rem, 95vw);
+  border: 1px solid #ced8de;
+  border-radius: 6px;
+  box-shadow: 0 5px 16px #172e4326;
+  background: white;
+  color: #203047;
+  line-height: 1.65;
+  text-align: left;
+  white-space: normal;
+}
+
 .invoice-sheet :is(td, th):not(:nth-child(2)) {
   white-space: nowrap;
   text-align: right;

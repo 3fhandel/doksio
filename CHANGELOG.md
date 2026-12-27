@@ -6,6 +6,8 @@
 
 ### Neuerungen
 
+- Unter Einstellungen > eRechnungen lassen sich Zahlenformat und Nachkommastellen der Einzelpreise für den Mandanten festlegen.
+
 - Die Artikeldatenbank zeigt mit entsprechender Berechtigung Positionen aus E-Rechnungen und die Einkaufshistorie je Lieferant und Artikel.
 - Geänderte Netto-Einkaufspreise sind in der eRechnung gelb markiert. Der Hinweis nennt den früheren Preis, die Rechnungsnummer und das Datum.
 - Im Mandantenstatus sehen Administratoren den geschätzten Speicherbedarf der E-Rechnungsdaten.
@@ -18,6 +20,12 @@
 - Workflow-Schritte können immer, nur mit oder nur ohne erkannte E-Rechnung ausgeführt werden. Übersprungene Schritte erscheinen im Dokumenten-Log.
 
 ### Änderungen
+
+- Bei Preisänderungen ist die ganze Rechnungszeile gelb. Rote und grüne Pfeile zeigen die Richtung. Ein Klick auf den Preis öffnet den Vergleich mit Link zum früheren Beleg.
+
+- Die Artikeldatenbank markiert Preisänderungen auch direkt in der Trefferliste. Doksio erkennt Artikelnummern im Positionstext und berücksichtigt Cent-Rundungen.
+
+- Die eRechnung zeigt, wie viele Positionen verglichen wurden oder warum ein Vergleich fehlt. Noch nicht erfasste Rechnungen werden beim Öffnen nachgetragen.
 
 - Die eRechnung zeigt Nummer und Datum oben, den Empfänger links und den Rechnungssteller rechts. Die Summentabelle weist Netto, Steuer und Brutto je Steuersatz aus.
 

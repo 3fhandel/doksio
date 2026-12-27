@@ -7,7 +7,7 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import include, path
 
 from doksio.documents.views import index
-from doksio.einvoices.views import articles
+from doksio.einvoices.views import articles, settings_invoices
 from doksio.project.views import system_status, tenant_status
 
 
@@ -16,6 +16,7 @@ def health(request: HttpRequest) -> JsonResponse:
 
 
 urlpatterns = [
+    path("t/<slug:tenant_slug>/settings/einvoices/", settings_invoices, name="settings_einvoices"),
     path("t/<slug:tenant_slug>/articles/", articles, name="articles"),
     path("", index, name="index"),
     path("", include("doksio.accounts.urls")),
