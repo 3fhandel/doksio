@@ -23,6 +23,8 @@
 
 ### Änderungen
 
+- Die Preisentwicklung zeigt neuere Einkäufe links. Jeder Rechnungspunkt zeigt beim Darüberfahren Datum, Preis und Rechnungsnummer.
+
 - In der Artikeldatenbank öffnet ein Klick auf den gelb markierten Einzelpreis den Preisvergleich mit Prozentangabe und Link zur früheren Rechnung.
 
 - Gutschriften werden mit der letzten passenden Rechnung verglichen, dienen aber selbst nie als Preisreferenz.

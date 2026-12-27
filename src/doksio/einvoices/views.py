@@ -127,15 +127,19 @@ def price_history(request, tenant_slug, position_id):
         low, high = min(prices), max(prices)
         for p, price in zip(points, prices, strict=True):
             p["price"] = format_amount(price, settings, unit=True)
+            p["exact"] = format_amount(price, settings)
             p["x"] = (
-                round(1000 * (p["invoice__issued"] - start).days / (end - start).days)
+                round(1000 * (end - p["invoice__issued"]).days / (end - start).days)
                 if end > start
                 else 500
             )
             p["y"] = (
                 100 if low == high else 190 - round(180 * (price - low) / (high - low))
             )
+        path = [f"M{points[0]['x']} {points[0]['y']}"]
+        path.extend(f"L{p['x']} {p['y']}" for p in points[1:])
         context.update(
+            price_path=" ".join(path),
             points=points,
             start=start,
             end=end,

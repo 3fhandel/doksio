@@ -3444,6 +3444,42 @@ body {
   overflow: visible;
 }
 
+.price-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #087e75;
+  background-clip: padding-box;
+  border: 5px solid transparent;
+  border-radius: 50%;
+  padding: 0;
+  width: 18px;
+  height: 18px;
+  cursor: help;
+}
+
+.price-point:is(:hover, :focus) {
+  z-index: 2;
+  background-color: #00564f;
+}
+
+.price-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  width: max-content;
+  max-width: min(14rem, 55vw);
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: .45rem .7rem;
+  background: #173c3b;
+  color: white;
+  border-radius: 5px;
+  pointer-events: none;
+  display: none;
+}
+
+.price-point:is(:hover, :focus-visible) .price-tip { display: block; }
+
 .invoice-price {
   border: 0;
   background: transparent;

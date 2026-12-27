@@ -116,6 +116,7 @@ def test_help_overview_shows_administration_to_tenant_admin(client):
     assert "Auch Gutschriften werden verglichen" in content
     assert "In der Artikeldatenbank ist nur das Preisfeld gelb" in content
     assert "Preisentwicklung ansehen" in content
+    assert "Links steht der neueste Einkauf" in content
     assert "Speicher für E-Rechnungen" in content
     assert "Beträge in eRechnungen" in content
     settings = client.get(reverse("settings_einvoices", args=[tenant.slug]))

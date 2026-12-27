@@ -195,6 +195,7 @@ def test_price_popup_and_settings(setup_catalog, client):
 def test_price_history(setup_catalog, client):
     tenant, role, buy = setup_catalog
     old = buy(1, [(3, 3), (1, 5)])
+    buy(2, [(2, 4)])
     buy(2, [(1, 8)], type_code="381")
     buy(3, [(1, 7)], unit="KG")
     current = buy(4, [(1, 4)])
@@ -204,8 +205,10 @@ def test_price_history(setup_catalog, client):
     assert url in client.get(reverse("articles", args=[tenant.slug])).content.decode()
     response = client.get(url)
     assert response.context["start"].isoformat() == "2025-10-04"
-    assert [p["price"] for p in response.context["points"]] == ["2", "4"]
-    assert "polyline" in response.content.decode()
+    assert [p["price"] for p in response.context["points"]] == ["2", "2", "4"]
+    assert response.context["price_path"] == "M8 190 L5 190 L0 10"
+    assert response.content.decode().count('class="price-point"') == 3
+    assert "02.10.2026 · Rechnung R-2 · 2 EUR je C62" in response.content.decode()
     assert (
         reverse("documents:detail", args=[tenant.slug, old.pk])
         in response.content.decode()
