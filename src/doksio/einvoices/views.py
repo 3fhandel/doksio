@@ -1,15 +1,18 @@
+from calendar import monthrange
+from datetime import date
+
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import F, Q
-from django.shortcuts import redirect, render
+from django.db.models import F, Q, Sum
+from django.shortcuts import get_object_or_404, redirect, render
 
 from doksio.accounts.permissions import TenantPermissions
 from doksio.documents.policies import can_manage_document_spaces, has_tenant_permission
 from doksio.tenancy.services import get_tenant_for_user
 
-from .catalog import highlight_page, visible_positions
+from .catalog import highlight_page, unit_price, visible_positions
 from .models import InvoiceSettings
 from .presentation import format_amount
 
@@ -58,6 +61,88 @@ def date_field(label):
             attrs={"placeholder": "TT.MM.JJJJ", "data-smart-date": "true"},
         ),
     )
+
+
+class HistoryRange(forms.Form):
+    start = date_field("Von")
+    end = date_field("Bis")
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("start") or not data.get("end"):
+            raise forms.ValidationError("Bitte beide Datumsfelder ausfüllen.")
+        if data["start"] > data["end"]:
+            raise forms.ValidationError("Das Startdatum liegt nach dem Enddatum.")
+        return data
+
+
+def price_history(request, tenant_slug, position_id):
+    tenant = get_tenant_for_user(request.user, tenant_slug)
+    if not tenant or not has_tenant_permission(
+        request.user, tenant, TenantPermissions.ARTICLES_VIEW
+    ):
+        raise PermissionDenied
+    visible = visible_positions(request.user, tenant)
+    line = get_object_or_404(
+        visible.exclude(article_key="")
+        .exclude(unit="")
+        .select_related("invoice")
+        .defer("invoice__xml"),
+        pk=position_id,
+        invoice__issued__isnull=False,
+    )
+    end = line.invoice.issued
+    year = max(1, end.year - 1)
+    start = date(year, end.month, min(end.day, monthrange(year, end.month)[1]))
+    form = HistoryRange(
+        request.GET or None, initial={"start": start, "end": end}, auto_id="history_%s"
+    )
+    for field in form.fields.values():
+        field.widget.attrs["class"] = "form-control form-control-sm"
+    context = {"form": form, "line": line, "tenant": tenant}
+    if form.is_bound:
+        if not form.is_valid():
+            return render(request, "includes/price_history.html", context)
+        start, end = form.cleaned_data["start"], form.cleaned_data["end"]
+    purchases = (
+        visible.filter(
+            article_key=line.article_key,
+            unit=line.unit,
+            invoice__currency=line.invoice.currency,
+            invoice__comparable=True,
+            invoice__issued__range=(start, end),
+            quantity__gt=0,
+            price__gte=0,
+        )
+        .values("invoice__issued", "invoice__document_id", "invoice__number")
+        .annotate(amount=Sum("net"), units=Sum("quantity"))
+        .order_by("invoice__issued", "invoice__document_id")
+    )
+    points = list(purchases)
+    if points:
+        settings = (
+            InvoiceSettings.objects.filter(tenant=tenant).first() or InvoiceSettings()
+        )
+        prices = [unit_price(p["amount"], p["units"]) for p in points]
+        low, high = min(prices), max(prices)
+        for p, price in zip(points, prices, strict=True):
+            p["price"] = format_amount(price, settings, unit=True)
+            p["x"] = (
+                round(1000 * (p["invoice__issued"] - start).days / (end - start).days)
+                if end > start
+                else 500
+            )
+            p["y"] = (
+                100 if low == high else 190 - round(180 * (price - low) / (high - low))
+            )
+        context.update(
+            points=points,
+            start=start,
+            end=end,
+            low=format_amount(low, settings, unit=True),
+            high=format_amount(high, settings, unit=True),
+        )
+    return render(request, "includes/price_history.html", context)
 
 
 class ArticleSearch(forms.Form):

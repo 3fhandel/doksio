@@ -192,6 +192,37 @@ def test_price_popup_and_settings(setup_catalog, client):
     assert "3500.00" in client.get(viewer).content.decode()
 
 
+def test_price_history(setup_catalog, client):
+    tenant, role, buy = setup_catalog
+    old = buy(1, [(3, 3), (1, 5)])
+    buy(2, [(1, 8)], type_code="381")
+    buy(3, [(1, 7)], unit="KG")
+    current = buy(4, [(1, 4)])
+    url = reverse(
+        "price_history", args=[tenant.slug, current.invoice.position_set.get().pk]
+    )
+    assert url in client.get(reverse("articles", args=[tenant.slug])).content.decode()
+    response = client.get(url)
+    assert response.context["start"].isoformat() == "2025-10-04"
+    assert [p["price"] for p in response.context["points"]] == ["2", "4"]
+    assert "polyline" in response.content.decode()
+    assert (
+        reverse("documents:detail", args=[tenant.slug, old.pk])
+        in response.content.decode()
+    )
+    filtered = client.get(url, {"start": "04.10.2026", "end": "04.10.2026"})
+    assert len(filtered.context["points"]) == 1
+    assert (
+        "Startdatum"
+        in client.get(
+            url, {"start": "04.10.2026", "end": "01.10.2026"}
+        ).content.decode()
+    )
+    role.can_access_all_document_spaces = False
+    role.save()
+    assert client.get(url).status_code == 404
+
+
 def test_invoice_stats(setup_catalog, client, monkeypatch):
     tenant, _, purchase = setup_catalog
     purchase(1, [(1, 2), (2, 3)])

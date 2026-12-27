@@ -257,6 +257,7 @@ def highlight_changes(document, user, tenant, rows):
             rows[line.ordinal] = dict(
                 rows[line.ordinal],
                 effective=line.price,
+                pk=line.pk,
                 previous=line.previous,
                 previous_number=line.previous_number,
                 previous_date=line.previous_date,

@@ -1,6 +1,46 @@
 (() => {
+  const dialog = document.getElementById("price-history");
+  const content = dialog.querySelector("[data-history-content]");
+  let pending;
+  async function loadHistory(url) {
+    pending?.abort();
+    pending = new AbortController();
+    const {signal} = pending;
+    content.textContent = "Preise werden geladen …";
+    try {
+      const response = await fetch(url, {signal});
+      if (!response.ok || response.redirected) throw new Error();
+      const html = await response.text();
+      if (!signal.aborted) content.innerHTML = html;
+    } catch {
+      if (!signal.aborted) content.textContent = "Preisentwicklung konnte nicht geladen werden.";
+    }
+  }
+  dialog.addEventListener("close", () => pending?.abort());
+  dialog.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form.matches("[data-history-range]")) return;
+    event.preventDefault();
+    for (const input of form.querySelectorAll("input")) {
+      if (!window.doksioSmartDates.normalizeInput(input)) return input.reportValidity();
+    }
+    loadHistory(form.action + "?" + new URLSearchParams(new FormData(form)));
+  });
+  dialog.addEventListener("input", (event) => event.target.setCustomValidity(""));
+  dialog.addEventListener("reset", (event) => {
+    event.preventDefault();
+    loadHistory(event.target.action);
+  });
   // The invoice tab may be inserted by HTMX after the document has loaded.
   document.addEventListener("click", (event) => {
+    const history = event.target.closest("[data-price-history]");
+    if (history) {
+      event.preventDefault();
+      history.closest("[popover]").hidePopover();
+      dialog.showModal();
+      loadHistory(history.href);
+      return;
+    }
     const button = event.target.closest(".invoice-price");
     if (!button) return;
     const popup = document.getElementById(button.getAttribute("aria-controls"));

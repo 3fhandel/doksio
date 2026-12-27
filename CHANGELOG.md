@@ -6,6 +6,8 @@
 
 ### Neuerungen
 
+- Im Preisvergleich zeigt „Preisentwicklung“ die Einkaufspreise als Kurve und Tabelle. Der Zeitraum ist frei wählbar und umfasst zunächst zwölf Monate bis zum Belegdatum.
+
 - Unter Einstellungen > eRechnungen lassen sich Zahlenformat und Nachkommastellen der Einzelpreise für den Mandanten festlegen.
 
 - Die Artikeldatenbank zeigt mit entsprechender Berechtigung Positionen aus E-Rechnungen und die Einkaufshistorie je Lieferant und Artikel.

@@ -547,6 +547,14 @@ HELP_TOPICS = (
                 "wurden. Hellgraue Zeilen haben keinen passenden Vergleichspreis. "
                 "Fehlen ältere Belege, kann die Administration sie unter Wartung nachtragen.",
             ),
+            HelpSection(
+                title="Preisentwicklung ansehen",
+                text="Klicke auf einen geänderten Preis und dann auf „Preisentwicklung“. "
+                "Kurve und Tabelle zeigen die zwölf Monate bis zum Belegdatum. "
+                "Ändere Von und Bis und klicke auf Anzeigen. Mit „12 Monate“ setzt du "
+                "den Zeitraum zurück. Jede Rechnung zählt einmal, Gutschriften nicht. "
+                "Klicke auf eine Rechnungsnummer, um den Beleg im neuen Tab zu öffnen.",
+            ),
         ),
     ),
     HelpTopic(
@@ -748,6 +756,7 @@ TOPICS_BY_SLUG = {topic.slug: topic for topic in HELP_TOPICS}
 
 CONTEXT_TOPIC_SLUGS = {
     ("", "articles"): "artikel",
+    ("", "price_history"): "artikel",
     ("", "settings_einvoices"): "administration",
     ("documents", "settings_invoices"): "administration",
     ("", "tenant_status"): "administration",

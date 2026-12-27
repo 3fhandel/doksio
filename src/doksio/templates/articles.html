@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_body %}<script src="{% static 'js/invoice-prices.js' %}"></script>{% endblock %}
+{% block extra_body %}{% include "includes/price_history_dialog.html" %}{% endblock %}
 {% block title %}Artikeldatenbank | Doksio{% endblock %}
 {% block body %}
 <main class="app-page container-fluid px-4">

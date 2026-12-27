@@ -3422,6 +3422,28 @@ body {
   box-shadow: none;
 }
 
+#price-history {
+  width: min(52rem, 96vw);
+  max-height: 92dvh;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  color: inherit;
+}
+
+#price-history::backdrop {
+  background: rgb(12 25 36 / 48%);
+}
+
+#price-history input { width: 9rem; }
+.price-plot {
+  flex: 1;
+  min-width: 0;
+  height: 11rem;
+  margin-right: .4rem;
+  overflow: visible;
+}
+
 .invoice-price {
   border: 0;
   background: transparent;

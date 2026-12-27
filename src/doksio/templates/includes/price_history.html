@@ -1,0 +1,39 @@
+<strong>{{ line.sku }} · {{ line.name|default:line.description }}</strong>
+<div class="small text-secondary">{{ line.invoice.supplier }} · Netto in {{ line.invoice.currency }} je {{ line.unit }}</div>
+<form data-history-range class="d-flex align-items-end flex-wrap gap-2 my-3" action="{% url 'price_history' tenant.slug line.pk %}">
+  {% for field in form %}
+    <div><label class="form-label small mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>
+  {% endfor %}
+  <button class="btn btn-primary btn-sm">Anzeigen</button>
+  <button class="btn btn-outline-secondary btn-sm" type="reset">12 Monate</button>
+</form>
+{% if form.errors %}
+  <div class="text-danger small">{{ form.non_field_errors }}</div>
+{% elif points %}
+  <figure class="small text-secondary">
+    <div class="d-flex gap-2">
+      <div class="d-flex flex-column justify-content-between text-end">
+        {% if high == low %}<span class="my-auto">{{ high }}</span>{% else %}<span>{{ high }}</span><span>{{ low }}</span>{% endif %}
+      </div>
+      <svg class="price-plot" viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Netto-Einkaufspreise im Zeitverlauf">
+        <path d="M0 10H1000 M0 55H1000 M0 100H1000 M0 145H1000 M0 190H1000" stroke="#dae2e5"/>
+        <polyline points="{% for p in points %}{{ p.x|stringformat:'d' }},{{ p.y|stringformat:'d' }} {% endfor %}" fill="none" stroke="#087e75" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        {% for p in points %}<circle cx="{{ p.x|stringformat:'d' }}" cy="{{ p.y|stringformat:'d' }}" r="4" fill="#087e75"><title>{{ p.invoice__issued|date:"d.m.Y" }} · {{ p.price }} {{ line.invoice.currency }} · {{ p.invoice__number }}</title></circle>{% endfor %}
+      </svg>
+    </div>
+    <figcaption class="d-flex justify-content-between"><span>{{ start|date:"d.m.Y" }}</span>{{ end|date:"d.m.Y" }}</figcaption>
+  </figure>
+  <div class="table-responsive" style="max-height:32vh">
+    <table class="table table-sm small mb-0">
+      <thead class="sticky-top table-light"><tr><th>Datum</th><th>Rechnung</th><th class="text-end">Menge</th><th class="text-end">Netto je {{ line.unit }}</th></tr></thead>
+      <tbody>{% for p in points reversed %}
+        <tr><td>{{ p.invoice__issued|date:"d.m.Y" }}</td>
+          <td><a href="{% url 'documents:detail' tenant.slug p.invoice__document_id %}" target="_blank" rel="noopener">{{ p.invoice__number }}</a></td>
+          <td class="text-end">{{ p.units|floatformat:"-3" }}</td>
+          <td class="text-end fw-semibold">{{ p.price }} {{ line.invoice.currency }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+{% else %}
+  <p>Keine passenden Einkaufsrechnungen im gewählten Zeitraum.</p>
+{% endif %}

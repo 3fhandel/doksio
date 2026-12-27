@@ -1,0 +1,9 @@
+{% load static %}
+<dialog id="price-history" aria-labelledby="price-history-title">
+  <header class="d-flex align-items-center justify-content-between p-3 border-bottom">
+    <h2 class="h5 mb-0" id="price-history-title">Preisentwicklung</h2>
+    <form method="dialog"><button class="btn-close" aria-label="Schließen" autofocus></button></form>
+  </header>
+  <div class="p-3" data-history-content aria-live="polite"></div>
+</dialog>
+<script src="{% static 'js/invoice-prices.js' %}?v=2"></script>
