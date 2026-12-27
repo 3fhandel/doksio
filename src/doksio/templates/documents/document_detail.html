@@ -1245,6 +1245,12 @@
           }
           const data = await response.json();
           renderResults(data.results || []);
+          if (data.delivery_references?.length) {
+            const heading = document.createElement("div");
+            heading.className = "small fw-semibold text-primary mb-2";
+            heading.textContent = "Lieferscheinreferenzen: " + data.delivery_references.join(", ");
+            results.prepend(heading);
+          }
         } catch {
           results.innerHTML = "<div class=\"text-danger small\">Suche konnte nicht geladen werden.</div>";
         }
@@ -1265,6 +1271,7 @@
       const openPicker = (trigger) => {
         window.clearTimeout(closeTimer);
         returnFocus = trigger;
+        input.value = "";
         const defaultSpace = trigger?.getAttribute("data-relation-default-space") || "";
         const defaultWorkflowStatus = trigger?.getAttribute("data-relation-default-workflow-status") || "any";
         const defaultIncludeChildren = trigger?.getAttribute("data-relation-default-include-children");

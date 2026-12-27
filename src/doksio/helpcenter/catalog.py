@@ -211,6 +211,12 @@ HELP_TOPICS = (
             HelpSection(
                 title="Dokumente verknüpfen",
                 text=(
+                    "Enthält eine E-Rechnung Lieferscheinnummern, zeigt Doksio "
+                    "passende Belege innerhalb der gewählten Filter an. Wähle "
+                    "den passenden Beleg aus und bestätige die Verknüpfung. "
+                    "Für weitere Lieferscheine öffnest du die Suche erneut. "
+                    "Mit einem eigenen Suchbegriff kannst du auch andere "
+                    "Dokumente finden. "
                     "Unter „Verknüpfte Dokumente“ öffnest du mit „Verknüpfung "
                     "hinzufügen“ einen Arbeitsbereich, der von links über die "
                     "Dokumentinformationen eingeblendet wird. "

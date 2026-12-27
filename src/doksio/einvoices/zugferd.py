@@ -210,9 +210,21 @@ def _decode_xml(xml_bytes: bytes) -> str:
     return ""
 
 
+def _delivery_references(
+    root: ElementTree.Element, element: str, key: str
+) -> list[str]:
+    references = (
+        _text(reference, key) for reference in _iter_descendants(root, element)
+    )
+    return list(dict.fromkeys(value for value in references if value))
+
+
 def _parse_cross_industry_invoice(root: ElementTree.Element) -> dict:
     data = {
         "syntax": "CII",
+        "delivery_references": _delivery_references(
+            root, "DespatchAdviceReferencedDocument", "IssuerAssignedID"
+        ),
         "profile": _text(
             root,
             "ExchangedDocumentContext",
@@ -289,6 +301,9 @@ def _parse_cross_industry_invoice(root: ElementTree.Element) -> dict:
 def _parse_ubl_invoice(root: ElementTree.Element) -> dict:
     data = {
         "syntax": "UBL",
+        "delivery_references": _delivery_references(
+            root, "DespatchDocumentReference", "ID"
+        ),
         "profile": _text(root, "ProfileID"),
         "invoice_number": _text(root, "ID"),
         "invoice_date": _text(root, "IssueDate"),

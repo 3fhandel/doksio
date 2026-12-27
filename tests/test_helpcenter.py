@@ -68,6 +68,7 @@ def test_help_overview_shows_user_topics_and_hides_restricted_topics(client):
     assert "bleibt die aktuelle Belegvorschau rechts sichtbar" in content
     assert "direkt im Arbeitsbereich" in content
     assert "Beim Lösen einer bestehenden Verknüpfung" in content
+    assert "Lieferscheinnummern" in content
     assert "Schnellvorschau der Originaldatei" in content
     assert "Ein Klick auf ein Seitenthumbnail" in content
     assert "zentralen Titelfindung der jeweiligen Zielbox" in content

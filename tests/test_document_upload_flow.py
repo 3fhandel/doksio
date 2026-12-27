@@ -1724,6 +1724,50 @@ def test_document_detail_offers_native_share_with_original_attachment(client):
 
 
 @pytest.mark.django_db
+def test_delivery_suggestions_respect_box_and_exact_numbers(client):
+    from doksio.einvoices.zugferd import parse_invoice_xml
+
+    tenant = Tenant.objects.create(name="Acme", slug="acme")
+    box = CreateDocumentSpace(tenant=tenant, name="Lieferscheine").execute()
+    other = CreateDocumentSpace(tenant=tenant, name="Rechnungen").execute()
+    data = parse_invoice_xml("""
+        <Invoice><ID>RE1</ID>
+          <DespatchDocumentReference><ID>LS-42</ID></DespatchDocumentReference>
+          <DespatchDocumentReference><ID>LS-43</ID></DespatchDocumentReference>
+          <DespatchDocumentReference><ID>LS-42</ID></DespatchDocumentReference>
+        </Invoice>
+    """)
+    assert data["delivery_references"] == ["LS-42", "LS-43"]
+    invoice = Document.objects.create(
+        tenant=tenant, space=other, title="Rechnung", einvoice_data=data
+    )
+    first = Document.objects.create(tenant=tenant, space=box, title="LS-42")
+    second = Document.objects.create(tenant=tenant, space=box, title="LS-43")
+    Document.objects.create(tenant=tenant, space=box, title="LS-420")
+    Document.objects.create(tenant=tenant, space=other, title="LS-42")
+    client.force_login(get_user_model().objects.create_superuser(username="admin"))
+    url = reverse("documents:relation_picker_search", args=[tenant.slug, invoice.pk])
+    response = client.get(url, {"space": box.pk}).json()
+    assert response["delivery_references"] == ["LS-42", "LS-43"]
+    assert {item["id"] for item in response["results"]} == {first.pk, second.pk}
+    manual = client.get(url, {"space": box.pk, "q": "LS-420"}).json()
+    assert manual["delivery_references"] == []
+
+
+def test_cii_delivery_reference():
+    from doksio.einvoices.zugferd import parse_invoice_xml
+
+    data = parse_invoice_xml("""
+        <CrossIndustryInvoice>
+          <DespatchAdviceReferencedDocument>
+            <IssuerAssignedID>12345</IssuerAssignedID>
+          </DespatchAdviceReferencedDocument>
+        </CrossIndustryInvoice>
+    """)
+    assert data["delivery_references"] == ["12345"]
+
+
+@pytest.mark.django_db
 def test_document_detail_can_link_related_document(client, monkeypatch):
     monkeypatch.setattr(
         "doksio.documents.thumbnails._render_thumbnail_bytes",

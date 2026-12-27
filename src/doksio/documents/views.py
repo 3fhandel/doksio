@@ -3158,6 +3158,30 @@ def document_merge(
     )
 
 
+def _delivery_references_for_document(document: Document) -> list[str]:
+    data = document.einvoice_data
+    if not data:
+        return []
+    if "delivery_references" in data:
+        return data["delivery_references"]
+
+    # Older invoices were imported before delivery references were extracted.
+    from doksio.einvoices.zugferd import extract_einvoice_from_file
+
+    original = _document_original_file(document)
+    if original is None:
+        return []
+    try:
+        with default_storage.open(original.storage_key, "rb") as source:
+            invoice = extract_einvoice_from_file(
+                source, original.content_type, original.original_filename
+            )
+    except Exception:
+        logger.exception("Could not read delivery references for %s", document.id)
+        return []
+    return invoice.data.get("delivery_references", []) if invoice else []
+
+
 def document_relation_picker_search(
     request: HttpRequest,
     tenant_slug: str,
@@ -3242,8 +3266,28 @@ def document_relation_picker_search(
             + "?inline=1"
         )
 
+    references = []
+    if not query and not pdf_only and not mergeable_only:
+        references = _delivery_references_for_document(document)
+    documents = documents.order_by(*document_box_ordering(sort))
+    if references:
+        matches = Q()
+        for reference in references:
+            pattern = rf"(^|[^a-zA-Z0-9]){re.escape(reference)}($|[^a-zA-Z0-9])"
+            matches |= (
+                Q(title__iregex=pattern)
+                | Q(search_index__filenames_text__iregex=pattern)
+                | Q(search_index__ocr_text__iregex=pattern)
+                | Q(search_index__metadata_text__iregex=pattern)
+            )
+        linked = DocumentRelation.objects.filter(tenant=tenant)
+        documents = documents.filter(matches).exclude(
+            Q(id__in=linked.filter(first_document=document).values("second_document"))
+            | Q(id__in=linked.filter(second_document=document).values("first_document"))
+        )
+
     results = []
-    for candidate in documents.order_by(*document_box_ordering(sort))[:12]:
+    for candidate in documents[:12]:
         preview_file, _preview_kind = _document_preview(candidate)
         preview_url = ""
         if preview_file is not None:
@@ -3278,7 +3322,7 @@ def document_relation_picker_search(
             "workflow_total_count": candidate.workflow_total_count,
             "search_match": build_search_match(candidate, query),
         })
-    return JsonResponse({"results": results})
+    return JsonResponse({"results": results, "delivery_references": references})
 
 
 def document_file_download(
