@@ -1577,6 +1577,7 @@ def test_email_import_preserves_and_displays_xrechnung(client, subtype):
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
   <cbc:ID>XR-4711</cbc:ID>
+  <InvoiceLine><ID>1</ID><Item><Name>Kaffee</Name></Item></InvoiceLine>
   <cbc:IssueDate>2026-12-17</cbc:IssueDate>
   <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
 </Invoice>
@@ -1595,7 +1596,8 @@ def test_email_import_preserves_and_displays_xrechnung(client, subtype):
     client.force_login(get_user_model().objects.create_superuser(username="admin"))
     detail = client.get(reverse("documents:detail", args=[tenant.slug, document.id]))
     assert detail.status_code == 200
-    assert "Rechnungsvorschau" in detail.content.decode()
+    assert "Kaffee" in detail.content.decode()
+    assert 'data-bs-target="#pdf-pane"' not in detail.content.decode()
     download = client.get(
         reverse("documents:download", args=[tenant.slug, original.id]) + "?inline=1"
     )

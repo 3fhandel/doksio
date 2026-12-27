@@ -169,8 +169,10 @@ HELP_TOPICS = (
                 title="Die Detailansicht",
                 text=(
                     "Links stehen Arbeitsinformationen und Aktionen, rechts die "
-                    "Vorschau. Volltext und eRechnungs-Daten lassen sich unter "
-                    "der Vorschau öffnen. In der PDF-Toolbar kannst du das "
+                    "Vorschau. Über den Reiter „eRechnung“ siehst du die "
+                    "Rechnungsdaten und Artikelpositionen. Bei reinen XML-Rechnungen "
+                    "öffnet sich diese Ansicht direkt. Den Volltext findest du unter "
+                    "der PDF-Vorschau. In der PDF-Toolbar kannst du das "
                     "aktuelle Dokument durchsuchen und zwischen Fundstellen "
                     "wechseln. Bei PDFs mit eingebettetem Text und bei Scans mit "
                     "vorhandenen OCR-Suchmarkierungen werden Treffer direkt auf "

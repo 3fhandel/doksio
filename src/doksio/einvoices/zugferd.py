@@ -219,9 +219,81 @@ def _delivery_references(
     return list(dict.fromkeys(value for value in references if value))
 
 
+def _address(root: ElementTree.Element, party: str, *, cii: bool) -> str:
+    node = _find_descendant(root, party)
+    if node is None:
+        return ""
+    address = _find_descendant(node, "PostalTradeAddress" if cii else "PostalAddress")
+    if address is None:
+        return ""
+    if cii:
+        street = _text(address, "LineOne")
+        extra = _text(address, "LineTwo")
+        city = [_text(address, "PostcodeCode"), _text(address, "CityName")]
+        country = _text(address, "CountryID")
+    else:
+        street = _text(address, "StreetName")
+        extra = _text(address, "AdditionalStreetName")
+        city = [_text(address, "PostalZone"), _text(address, "CityName")]
+        country = _text(address, "Country", "IdentificationCode")
+    return "\n".join(filter(None, [street, extra, " ".join(city).strip(), country]))
+
+
+def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
+    lines = []
+    tag = "IncludedSupplyChainTradeLineItem" if cii else "InvoiceLine"
+    for line in _iter_descendants(root, tag):
+        if cii:
+            product = "SpecifiedTradeProduct"
+            agreement = "SpecifiedLineTradeAgreement"
+            settlement = "SpecifiedLineTradeSettlement"
+            quantity = _find_descendant(line, "BilledQuantity")
+            row = {
+                "position": _text(line, "AssociatedDocumentLineDocument", "LineID"),
+                "article": _text(line, product, "SellerAssignedID"),
+                "name": _text(line, product, "Name"),
+                "description": _text(line, product, "Description"),
+                "price": _text(
+                    line, agreement, "NetPriceProductTradePrice", "ChargeAmount"
+                ),
+                "basis": _text(
+                    line, agreement, "NetPriceProductTradePrice", "BasisQuantity"
+                ),
+                "tax": _text(
+                    line, settlement, "ApplicableTradeTax", "RateApplicablePercent"
+                ),
+                "total": _text(
+                    line,
+                    settlement,
+                    "SpecifiedTradeSettlementLineMonetarySummation",
+                    "LineTotalAmount",
+                ),
+            }
+        else:
+            quantity = _find_child(line, "InvoicedQuantity")
+            row = {
+                "position": _text(line, "ID"),
+                "article": _text(line, "Item", "SellersItemIdentification", "ID"),
+                "name": _text(line, "Item", "Name"),
+                "description": _text(line, "Item", "Description"),
+                "price": _text(line, "Price", "PriceAmount"),
+                "basis": _text(line, "Price", "BaseQuantity"),
+                "tax": _text(line, "Item", "ClassifiedTaxCategory", "Percent"),
+                "total": _text(line, "LineExtensionAmount"),
+            }
+        if quantity is not None:
+            row["quantity"] = (quantity.text or "").strip()
+            row["unit"] = quantity.get("unitCode", "")
+        lines.append(_compact(row))
+    return lines
+
+
 def _parse_cross_industry_invoice(root: ElementTree.Element) -> dict:
     data = {
         "syntax": "CII",
+        "seller_address": _address(root, "SellerTradeParty", cii=True),
+        "buyer_address": _address(root, "BuyerTradeParty", cii=True),
+        "lines": _invoice_lines(root, cii=True),
         "delivery_references": _delivery_references(
             root, "DespatchAdviceReferencedDocument", "IssuerAssignedID"
         ),
@@ -301,6 +373,9 @@ def _parse_cross_industry_invoice(root: ElementTree.Element) -> dict:
 def _parse_ubl_invoice(root: ElementTree.Element) -> dict:
     data = {
         "syntax": "UBL",
+        "seller_address": _address(root, "AccountingSupplierParty", cii=False),
+        "buyer_address": _address(root, "AccountingCustomerParty", cii=False),
+        "lines": _invoice_lines(root, cii=False),
         "delivery_references": _delivery_references(
             root, "DespatchDocumentReference", "ID"
         ),
@@ -311,10 +386,24 @@ def _parse_ubl_invoice(root: ElementTree.Element) -> dict:
             root,
             "AccountingSupplierParty",
             "Party",
+            "PartyLegalEntity",
+            "RegistrationName",
+        )
+        or _text(
+            root,
+            "AccountingSupplierParty",
+            "Party",
             "PartyName",
             "Name",
         ),
         "buyer_name": _text(
+            root,
+            "AccountingCustomerParty",
+            "Party",
+            "PartyLegalEntity",
+            "RegistrationName",
+        )
+        or _text(
             root,
             "AccountingCustomerParty",
             "Party",

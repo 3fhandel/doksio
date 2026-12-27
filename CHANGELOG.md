@@ -6,6 +6,7 @@
 
 ### Neuerungen
 
+- Im Dokumentenviewer zeigt der Reiter „eRechnung“ Absender, Empfänger, Artikelpositionen und Beträge. Bei ZUGFeRD kannst du zwischen PDF und eRechnung wechseln.
 - Beim Verknüpfen schlägt Doksio passende Belege anhand der Lieferscheinnummern aus der E-Rechnung vor.
 - XRechnungen als XML können per E-Mail importiert und in der Dokumentenansicht gelesen werden. Die Original-XML bleibt herunterladbar.
 - Der Mailimport kann Belege ohne erkannte E-Rechnung gesondert behandeln, Absender informieren und den Beleg auf Wunsch trotzdem importieren.

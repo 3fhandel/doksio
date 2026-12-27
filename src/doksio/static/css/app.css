@@ -3394,6 +3394,42 @@ body {
   line-height: 1.55;
 }
 
+.invoice-pane {
+  height: max(25rem, calc(100vh - 12rem));
+  overflow: auto;
+  background: #e7efee;
+  padding: 1rem;
+}
+
+.invoice-sheet {
+  background: white;
+  padding: 1.25rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.invoice-sheet table {
+  font-variant-numeric: tabular-nums;
+}
+
+.invoice-sheet :is(td, th):not(:nth-child(2)) {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.invoice-sheet td:nth-child(2) {
+  min-width: 10rem;
+}
+
+.invoice-sheet .document-einvoice-data {
+  padding: 0;
+  grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr);
+}
+
+.invoice-sheet .document-einvoice-tax-table {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .document-einvoice-data {
   display: grid;
   grid-template-columns: minmax(8rem, 12rem) 1fr;

@@ -114,9 +114,28 @@
 
       <div class="document-workspace mb-3">
         <section class="app-card document-preview"{% if preview_file %} data-viewer-rotation="{{ preview_rotation }}" data-viewer-settings-url="{% url 'documents:file_viewer_settings' document.tenant.slug preview_file.id %}"{% endif %}{% if advanced_review_assist_enabled %} data-advanced-review-assist data-review-marker-create-url="{% url 'documents:review_marker_create' document.tenant.slug document.id %}" data-review-marker-delete-url="{% url 'documents:review_marker_delete' document.tenant.slug document.id 0 %}"{% endif %}{% if preview_kind == "pdf" %} data-pdf-preview data-pdf-url="{% url 'documents:download' document.tenant.slug preview_file.id %}?inline=1" data-pdf-worker-url="{% static 'vendor/pdfjs/pdf.worker.min.js' %}" data-pdf-initial-page="{{ preview_initial_page }}" data-pdf-search-url="{% url 'documents:pdf_search' document.tenant.slug document.id %}"{% elif preview_kind == "image" %} data-image-preview{% endif %}>
+          {% if document.einvoice_data %}
+            <div class="nav nav-tabs px-3 pt-2" role="tablist">
+              {% if preview_kind == "pdf" %}
+                <button class="nav-link active" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#pdf-pane" aria-selected="true">PDF</button>
+              {% endif %}
+              <button id="invoice-tab" class="nav-link{% if xml_invoice %} active{% endif %}" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#invoice-pane" aria-selected="{% if xml_invoice %}true{% else %}false{% endif %}">eRechnung</button>
+            </div>
+            <div class="tab-content">
+              <div id="invoice-pane" role="tabpanel" class="tab-pane invoice-pane{% if xml_invoice %} active{% endif %}">
+                {% if xml_invoice %}
+                  {% include "documents/einvoice.html" with invoice=xml_invoice %}
+                {% else %}
+                  <div hx-get="{% url 'documents:einvoice' document.tenant.slug document.id %}" hx-trigger="shown.bs.tab from:#invoice-tab" hx-swap="outerHTML">
+                    <p class="p-3">Rechnung wird geladen …</p>
+                  </div>
+                {% endif %}
+              </div>
+              <div id="pdf-pane" role="tabpanel" class="tab-pane{% if preview_kind == 'pdf' %} active{% endif %}">
+          {% endif %}
           <div class="d-flex align-items-center justify-content-between gap-3 p-2 px-3">
             <div>
-              <h2 class="h5 mb-1">Vorschau</h2>
+              {% if not document.einvoice_data %}<h2 class="h5 mb-1">Vorschau</h2>{% endif %}
               {% if preview_file %}
                 <div class="small text-secondary">{{ preview_file.original_filename }}</div>
               {% else %}
@@ -206,74 +225,8 @@
           {% endif %}
 
           {% if document.einvoice_data %}
-            <details class="document-fulltext"{% if document.einvoice_data.source == "xml" %} open{% endif %}>
-              <summary>
-                <span>{% if document.einvoice_data.source == "xml" %}Rechnungsvorschau{% else %}eRechnung{% endif %}</span>
-                <span class="text-secondary">
-                  Daten erkannt
-                </span>
-              </summary>
-              <dl class="document-einvoice-data">
-                {% if document.einvoice_data.invoice_number %}
-                  <dt>Rechnungsnummer</dt>
-                  <dd>{{ document.einvoice_data.invoice_number }}</dd>
-                {% endif %}
-                {% if document.einvoice_data.invoice_date %}
-                  <dt>Rechnungsdatum</dt>
-                  <dd>{{ document.einvoice_data.invoice_date }}</dd>
-                {% endif %}
-                {% if document.einvoice_data.seller_name %}
-                  <dt>Verkäufer</dt>
-                  <dd>{{ document.einvoice_data.seller_name }}</dd>
-                {% endif %}
-                {% if document.einvoice_data.buyer_name %}
-                  <dt>Käufer</dt>
-                  <dd>{{ document.einvoice_data.buyer_name }}</dd>
-                {% endif %}
-                {% if document.einvoice_data.currency %}
-                  <dt>Währung</dt>
-                  <dd>{{ document.einvoice_data.currency }}</dd>
-                {% endif %}
-                {% if document.einvoice_data.line_total_amount %}
-                  <dt>Zeilensumme</dt>
-                  <dd>{{ document.einvoice_data.line_total_amount }}</dd>
-                {% endif %}
-                {% if document.einvoice_data.tax_basis_total_amount %}
-                  <dt>Steuerbasis</dt>
-                  <dd>{{ document.einvoice_data.tax_basis_total_amount }}</dd>
-                {% endif %}
-                {% if document.einvoice_data.tax_total_amount %}
-                  <dt>Steuerbetrag</dt>
-                  <dd>{{ document.einvoice_data.tax_total_amount }}</dd>
-                {% endif %}
-                {% if document.einvoice_data.tax_breakdown %}
-                  <dt>Umsätze nach Steuer</dt>
-                  <dd>
-                    <div class="document-einvoice-tax-table">
-                      <div class="document-einvoice-tax-head">Steuersatz</div>
-                      <div class="document-einvoice-tax-head">Netto</div>
-                      <div class="document-einvoice-tax-head">Steuer</div>
-                      {% for tax_row in document.einvoice_data.tax_breakdown %}
-                        <div>
-                          {% if tax_row.rate %}{{ tax_row.rate }} %{% else %}Ohne Satz{% endif %}
-                          {% if tax_row.category %}<span class="text-secondary">({{ tax_row.category }})</span>{% endif %}
-                        </div>
-                        <div>{{ tax_row.net_amount }}</div>
-                        <div>{{ tax_row.tax_amount|default:"-" }}</div>
-                      {% endfor %}
-                    </div>
-                  </dd>
-                {% endif %}
-                {% if document.einvoice_data.grand_total_amount %}
-                  <dt>Gesamtbetrag</dt>
-                  <dd>{{ document.einvoice_data.grand_total_amount }}</dd>
-                {% endif %}
-                {% if document.einvoice_data.due_payable_amount %}
-                  <dt>Zahlbetrag</dt>
-                  <dd>{{ document.einvoice_data.due_payable_amount }}</dd>
-                {% endif %}
-              </dl>
-            </details>
+              </div>
+            </div>
           {% endif %}
         </section>
 

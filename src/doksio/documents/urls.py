@@ -79,6 +79,11 @@ urlpatterns = [
         name="detail",
     ),
     path(
+        "t/<slug:tenant_slug>/documents/<int:document_id>/einvoice/",
+        views.document_einvoice,
+        name="einvoice",
+    ),
+    path(
         "t/<slug:tenant_slug>/documents/<int:document_id>/pdf-search/",
         views.document_pdf_search,
         name="pdf_search",

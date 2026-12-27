@@ -2281,6 +2281,20 @@ def document_import_batch_item_assignment(
     )
 
 
+def document_einvoice(request, tenant_slug, document_id):
+    tenant = get_tenant_for_user(request.user, tenant_slug)
+    if tenant is None:
+        raise PermissionDenied
+    document = get_object_or_404(Document, tenant=tenant, id=document_id)
+    if not can_view_document(request.user, document):
+        raise PermissionDenied
+    if not document.einvoice_data:
+        raise Http404
+    return render(request, "documents/einvoice.html", {
+        "invoice": _invoice_for_viewer(document),
+    })
+
+
 def document_pdf_search(
     request: HttpRequest,
     tenant_slug: str,
@@ -2715,6 +2729,10 @@ def document_detail(
             **navigation_context,
             "preview_file": preview_file,
             "preview_kind": preview_kind,
+            "xml_invoice": (
+                _invoice_for_viewer(document)
+                if document.einvoice_data.get("source") == "xml" else None
+            ),
             "preview_initial_page": preview_initial_page,
             "preview_search_query": preview_search_query,
             "preview_ocr_job": preview_ocr_job,
@@ -3158,6 +3176,13 @@ def document_merge(
     )
 
 
+def _invoice_for_viewer(document: Document) -> dict:
+    data = document.einvoice_data
+    if "lines" in data:
+        return data
+    return _read_original_invoice(document) or data
+
+
 def _delivery_references_for_document(document: Document) -> list[str]:
     data = document.einvoice_data
     if not data:
@@ -3165,21 +3190,24 @@ def _delivery_references_for_document(document: Document) -> list[str]:
     if "delivery_references" in data:
         return data["delivery_references"]
 
-    # Older invoices were imported before delivery references were extracted.
+    return _read_original_invoice(document).get("delivery_references", [])
+
+
+def _read_original_invoice(document: Document) -> dict:
     from doksio.einvoices.zugferd import extract_einvoice_from_file
 
     original = _document_original_file(document)
     if original is None:
-        return []
+        return {}
     try:
         with default_storage.open(original.storage_key, "rb") as source:
             invoice = extract_einvoice_from_file(
                 source, original.content_type, original.original_filename
             )
     except Exception:
-        logger.exception("Could not read delivery references for %s", document.id)
-        return []
-    return invoice.data.get("delivery_references", []) if invoice else []
+        logger.exception("Could not read invoice for %s", document.id)
+        return {}
+    return invoice.data if invoice else {}
 
 
 def document_relation_picker_search(

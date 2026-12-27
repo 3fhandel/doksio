@@ -412,6 +412,7 @@ function initPreview(root) {
         if (
           event.key.toLocaleLowerCase() === "f"
           && (event.ctrlKey || event.metaKey)
+          && searchInput.getClientRects().length
           && !event.altKey
         ) {
           event.preventDefault();

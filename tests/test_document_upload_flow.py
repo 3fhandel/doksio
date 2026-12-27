@@ -166,6 +166,12 @@ def _zugferd_pdf_bytes() -> bytes:
     </ram:IssueDateTime>
   </rsm:ExchangedDocument>
   <rsm:SupplyChainTradeTransaction>
+    <ram:IncludedSupplyChainTradeLineItem>
+      <ram:SpecifiedTradeProduct><ram:Name>Apfelsaft</ram:Name></ram:SpecifiedTradeProduct>
+      <ram:SpecifiedLineTradeDelivery>
+        <ram:BilledQuantity unitCode="C62">12</ram:BilledQuantity>
+      </ram:SpecifiedLineTradeDelivery>
+    </ram:IncludedSupplyChainTradeLineItem>
     <ram:ApplicableHeaderTradeAgreement>
       <ram:SellerTradeParty>
         <ram:Name>Muster GmbH</ram:Name>
@@ -2622,7 +2628,7 @@ def test_document_detail_shows_preview_fulltext_collapsed(client):
 
 
 @pytest.mark.django_db
-def test_document_detail_shows_einvoice_data_collapsed(client):
+def test_document_detail_shows_einvoice_tab(client):
     tenant = Tenant.objects.create(name="Acme GmbH", slug="acme")
     space = CreateDocumentSpace(tenant=tenant, name="Rechnungen").execute()
     roles = EnsureDefaultTenantRoles(tenant=tenant).execute()
@@ -2656,7 +2662,17 @@ def test_document_detail_shows_einvoice_data_collapsed(client):
     assert response.status_code == 200
     content = response.content.decode()
     assert "eRechnung" in content
-    assert "Daten erkannt" in content
+    assert 'data-bs-target="#pdf-pane"' in content
+    assert 'data-bs-target="#invoice-pane"' in content
+    assert "Daten erkannt" not in content
+    url = reverse("documents:einvoice", args=[tenant.slug, document.id])
+    assert url in content
+    content = client.get(url).content.decode()
+    assert "Apfelsaft" in content
+    assert "12 C62" in content
+    document.einvoice_data.pop("lines")
+    document.save(update_fields=["einvoice_data"])
+    assert "Apfelsaft" in client.get(url).content.decode()
     assert "Rechnungsnummer" in content
     assert "RE-4711" in content
     assert "Muster GmbH" in content
@@ -2665,7 +2681,6 @@ def test_document_detail_shows_einvoice_data_collapsed(client):
     assert "19.00 %" in content
     assert "urn:factur-x.eu:1p0:basic" not in content
     assert "Quelldatei" not in content
-    assert content.index("document-preview-stage") < content.index("eRechnung")
 
 
 @pytest.mark.django_db
