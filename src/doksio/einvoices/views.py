@@ -129,7 +129,7 @@ def price_history(request, tenant_slug, position_id):
             p["price"] = format_amount(price, settings, unit=True)
             p["exact"] = format_amount(price, settings)
             p["x"] = (
-                round(1000 * (end - p["invoice__issued"]).days / (end - start).days)
+                round(1000 * (p["invoice__issued"] - start).days / (end - start).days)
                 if end > start
                 else 500
             )

@@ -36,9 +36,8 @@
     const history = event.target.closest("[data-price-history]");
     if (history) {
       event.preventDefault();
-      history.closest("[popover]").hidePopover();
       dialog.showModal();
-      loadHistory(history.href);
+      loadHistory(history.dataset.priceHistory);
       return;
     }
     const button = event.target.closest(".invoice-price");

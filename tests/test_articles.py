@@ -79,10 +79,12 @@ def test_credit_uses_but_never_replaces_purchase(client, setup_catalog, credit_t
             reverse("documents:einvoice", args=[tenant.slug, doc.pk])
         ).content.decode()
         assert "1 von 1 Positionen verglichen" in html
+        assert html.count("data-price-history=") == 1
         assert ("table-warning" in html) == (doc == changed)
         if doc == changed:
             assert "Rechnung R-1 vom 01.10.2026" in html
     assert response.content.decode().count("invoice-unmatched") == 1
+    assert response.content.decode().count("data-price-history=") == 3
 
 
 def test_comparison(client, setup_catalog):
@@ -206,7 +208,7 @@ def test_price_history(setup_catalog, client):
     response = client.get(url)
     assert response.context["start"].isoformat() == "2025-10-04"
     assert [p["price"] for p in response.context["points"]] == ["2", "2", "4"]
-    assert response.context["price_path"] == "M8 190 L5 190 L0 10"
+    assert response.context["price_path"] == "M992 190 L995 190 L1000 10"
     assert response.content.decode().count('class="price-point"') == 3
     assert "02.10.2026 · Rechnung R-2 · 2 EUR je C62" in response.content.decode()
     assert (

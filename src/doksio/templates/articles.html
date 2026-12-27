@@ -23,7 +23,7 @@
   </form>
   <div class="table-responsive">
     <table class="table table-hover align-middle small">
-      <thead><tr><th>Artikel</th><th>Lieferant</th><th>Rechnung</th><th class="text-end">Menge</th><th class="text-end">Netto je Einheit</th><th class="text-end">Netto gesamt</th></tr></thead>
+      <thead><tr><th>Artikel</th><th>Lieferant</th><th>Rechnung</th><th class="text-end">Menge</th><th class="text-end">Netto je Einheit</th><th class="price-history-column" aria-label="Preisentwicklung"></th><th class="text-end">Netto gesamt</th></tr></thead>
       <tbody>
       {% for p in page %}
         <tr{% if p.previous == None %} class="invoice-unmatched" title="Kein Vergleichspreis verfügbar"{% endif %}>
@@ -41,9 +41,10 @@
               {{ p.display_price|default:"–" }} {{ p.invoice.currency }}
             {% endif %}
           </td>
+          {% include "includes/price_history_cell.html" with tenant_slug=tenant.slug position_id=p.history_position_id only %}
           <td class="text-end text-nowrap">{{ p.display_net|default:"–" }} {{ p.invoice.currency }}</td>
         </tr>
-      {% empty %}<tr><td colspan="6" class="text-secondary py-4 text-center">Keine passenden Rechnungspositionen gefunden.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="7" class="text-secondary py-4 text-center">Keine passenden Rechnungspositionen gefunden.</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

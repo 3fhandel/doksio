@@ -6,7 +6,7 @@
 
 ### Neuerungen
 
-- Im Preisvergleich zeigt „Preisentwicklung“ die Einkaufspreise als Kurve und Tabelle. Der Zeitraum ist frei wählbar und umfasst zunächst zwölf Monate bis zum Belegdatum.
+- Das Diagrammsymbol neben dem Einzelpreis zeigt auch bei unverändertem Preis die Einkaufspreise als Kurve und Tabelle. Der Zeitraum ist frei wählbar und umfasst zunächst zwölf Monate bis zum Belegdatum.
 
 - Unter Einstellungen > eRechnungen lassen sich Zahlenformat und Nachkommastellen der Einzelpreise für den Mandanten festlegen.
 
@@ -23,7 +23,7 @@
 
 ### Änderungen
 
-- Die Preisentwicklung zeigt neuere Einkäufe links. Jeder Rechnungspunkt zeigt beim Darüberfahren Datum, Preis und Rechnungsnummer.
+- Die Preisentwicklung zeigt neuere Einkäufe rechts. Jeder Rechnungspunkt zeigt beim Darüberfahren Datum, Preis und Rechnungsnummer.
 
 - In der Artikeldatenbank öffnet ein Klick auf den gelb markierten Einzelpreis den Preisvergleich mit Prozentangabe und Link zur früheren Rechnung.
 

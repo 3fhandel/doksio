@@ -549,11 +549,12 @@ HELP_TOPICS = (
             ),
             HelpSection(
                 title="Preisentwicklung ansehen",
-                text="Klicke auf einen geänderten Preis und dann auf „Preisentwicklung“. "
+                text="Klicke rechts vom Einzelpreis auf das Diagrammsymbol. Es erscheint "
+                "auch bei unverändertem Preis, sobald ein Vergleichspreis vorliegt. "
                 "Kurve und Tabelle zeigen die zwölf Monate bis zum Belegdatum. "
                 "Ändere Von und Bis und klicke auf Anzeigen. Mit „12 Monate“ setzt du "
                 "den Zeitraum zurück. Jede Rechnung zählt einmal, Gutschriften nicht. "
-                "Links steht der neueste Einkauf. Auch bei gleichem Preis hat jede "
+                "Rechts steht der neueste Einkauf. Auch bei gleichem Preis hat jede "
                 "Rechnung einen Punkt. Zeige mit der Maus darauf, um Datum, Preis "
                 "und Rechnungsnummer zu sehen. "
                 "Klicke auf eine Rechnungsnummer, um den Beleg im neuen Tab zu öffnen.",

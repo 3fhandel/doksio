@@ -15,7 +15,7 @@
     {% if invoice.comparison %}<p class="small text-secondary mb-2">Preisvergleich: {{ invoice.comparison }}</p>{% endif %}
     <div class="table-responsive">
       <table class="table table-sm align-middle">
-        <thead><tr><th>Pos.</th><th>Artikel</th><th>Menge</th><th>Einzelpreis</th><th>MwSt.</th><th>Netto {{ invoice.currency }}</th></tr></thead>
+        <thead><tr><th>Pos.</th><th>Artikel</th><th>Menge</th><th>Einzelpreis</th><th class="price-history-column" aria-label="Preisentwicklung"></th><th>MwSt.</th><th>Netto {{ invoice.currency }}</th></tr></thead>
         <tbody>
         {% for line in invoice.lines %}
           <tr{% if line.previous_number %} class="table-warning"{% elif line.unmatched %} class="invoice-unmatched" title="Kein Vergleichspreis verfügbar"{% endif %}>
@@ -28,6 +28,7 @@
               {% else %}{{ line.price }}{% endif %}
               {% if line.basis %}<div class="small">je {{ line.basis }} {{ line.unit }}</div>{% endif %}
             </td>
+            {% include "includes/price_history_cell.html" with tenant_slug=invoice.tenant_slug position_id=line.history_position_id only %}
             <td>{% if line.tax %}{{ line.tax }} %{% endif %}</td>
             <td>{{ line.total }}</td>
           </tr>

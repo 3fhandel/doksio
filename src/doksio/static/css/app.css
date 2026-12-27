@@ -3444,6 +3444,20 @@ body {
   overflow: visible;
 }
 
+.price-history-column { width: 1.75rem; }
+.price-history-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: #176f69;
+}
+.price-history-trigger .app-icon { width: 1rem; height: 1rem; }
+.price-history-trigger:is(:hover, :focus-visible) { background: #d3eee9; }
+
 .price-point {
   position: absolute;
   transform: translate(-50%, -50%);

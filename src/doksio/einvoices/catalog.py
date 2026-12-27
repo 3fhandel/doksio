@@ -213,6 +213,7 @@ def highlight_page(lines, visible):
         if ref:
             price = unit_price(ref["amount"], ref["units"])
             line.previous = price
+            line.history_position_id = line.pk
             if price_changed(line, price, ref["amount"], ref["units"], ref["count"]):
                 line.previous_number = ref["invoice__number"]
                 line.previous_date = ref["invoice__issued"]
@@ -252,12 +253,12 @@ def highlight_changes(document, user, tenant, rows):
             continue
         compared += 1
         rows[line.ordinal]["unmatched"] = False
+        rows[line.ordinal]["history_position_id"] = line.history_position_id
         if hasattr(line, "previous_number"):
             changed += 1
             rows[line.ordinal] = dict(
                 rows[line.ordinal],
                 effective=line.price,
-                pk=line.pk,
                 previous=line.previous,
                 previous_number=line.previous_number,
                 previous_date=line.previous_date,

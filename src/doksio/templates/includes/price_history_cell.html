@@ -1,0 +1,8 @@
+<td class="text-center p-0">
+  {% if position_id %}
+    <button type="button" class="price-history-trigger" title="Preisentwicklung" aria-label="Preisentwicklung" aria-haspopup="dialog"
+            data-price-history="{% url 'price_history' tenant_slug position_id %}">
+      {% include "includes/icons.html" with icon="bar-chart" %}
+    </button>
+  {% endif %}
+</td>
