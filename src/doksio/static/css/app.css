@@ -3412,6 +3412,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.table tr.invoice-unmatched > td {
+  background-color: #f1f3f5;
+}
+
 .invoice-sheet tr.table-warning > td {
   background-color: #fff0a8;
   color: #452f00;

@@ -24,7 +24,7 @@
       <thead><tr><th>Artikel</th><th>Lieferant</th><th>Rechnung</th><th class="text-end">Menge</th><th class="text-end">Netto je Einheit</th><th class="text-end">Netto gesamt</th></tr></thead>
       <tbody>
       {% for p in page %}
-        <tr>
+        <tr{% if p.previous == None %} class="invoice-unmatched" title="Kein Vergleichspreis verfügbar"{% endif %}>
           <td>{% if p.article_key and not history %}<a title="Einkaufshistorie" href="?article={{ p.article_key }}">{{ p.sku }}</a>{% else %}{{ p.sku }}{% endif %}
             <div class="fw-semibold">{{ p.name|default:p.description }}</div></td>
           <td>{{ p.invoice.supplier }}</td>

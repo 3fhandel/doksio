@@ -533,12 +533,15 @@ HELP_TOPICS = (
                 "Der Link öffnet die frühere Rechnung in einem neuen Tab. Der Hinweis "
                 "schließt sich, wenn du ihn mit der Maus verlässt. "
                 "Doksio teilt das Positionsnetto durch die Menge. Rabatte und Zuschläge "
-                "der Position zählen mit, Beträge für die gesamte Rechnung nicht. "
+                "der Position zählen mit. Rechnungsrabatte werden anteilig nach "
+                "Positionsnetto innerhalb der Steuergruppe verteilt. Unter der Tabelle "
+                "siehst du, welche Rabatte bereits enthalten sind. Der Einzelpreis gilt "
+                "für eine ganze Mengeneinheit, auch bei abweichender Preisbasis. "
                 "Verglichen wird die letzte sichtbare Rechnung nach Rechnungsdatum mit "
                 "gleichem Lieferanten, Artikelnummer, Einheit und Währung. Bei mehreren "
                 "Positionen auf dem früheren Beleg zählt deren Gesamtbetrag geteilt durch "
                 "die Gesamtmenge. Über der Rechnungstabelle steht, wie viele Positionen verglichen "
-                "wurden. Ohne passende Vergleichsdaten bleibt das Feld unmarkiert. "
+                "wurden. Hellgraue Zeilen haben keinen passenden Vergleichspreis. "
                 "Fehlen ältere Belege, kann die Administration sie unter Wartung nachtragen.",
             ),
         ),

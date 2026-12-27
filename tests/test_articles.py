@@ -8,10 +8,10 @@ from doksio.accounts.models import TenantMembership
 from doksio.accounts.services import EnsureDefaultTenantRoles
 from doksio.documents.models import Document
 from doksio.documents.services import CreateDocumentSpace
-from doksio.einvoices.catalog import index_invoice
+from doksio.einvoices.catalog import allocated_nets, index_invoice
 from doksio.einvoices.models import InvoiceStatistics, Position
 from doksio.einvoices.tasks import refresh_statistics
-from doksio.einvoices.zugferd import ExtractedEInvoice
+from doksio.einvoices.zugferd import ExtractedEInvoice, parse_invoice_xml
 from doksio.tenancy.models import Tenant
 
 
@@ -125,6 +125,7 @@ def test_filter_and_access(client, setup_catalog):
     response = client.get(url, {"q": "saft", "maximum": "1,50", "start": "01.10.2026"})
     assert response.context["page"].paginator.count == 1
     assert response.context["page"][0].price == Decimal("1.25")
+    assert "invoice-unmatched" in response.content.decode()
     assert Position.objects.count() == 2
     role.permissions.remove(role.permissions.get(code="articles.view"))
     assert client.get(url).status_code == 403
@@ -176,3 +177,51 @@ def test_invoice_stats(setup_catalog, client, monkeypatch):
     assert client.post(url).status_code == 302
     assert client.post(url).status_code == 302
     assert queued == [tenant.pk]
+
+
+def test_discounted_viewer(client, setup_catalog):
+    tenant, _, buy = setup_catalog
+    old = buy(1, [(1, 10)], unit="XCT")
+    current = buy(2, [(16, "142.08")], unit="XCT")
+    data = current.einvoice_data
+    data["lines"][0].update(price="0.3703", basis="0.0417", tax="19")
+    data["discounts"] = []
+    current.save()
+    url = reverse("documents:einvoice", args=[tenant.slug, current.pk])
+    html = client.get(url).content.decode()
+    assert "8.88" in html and "0.3703" not in html and "0.0417" not in html
+    assert (
+        "invoice-unmatched"
+        in client.get(
+            reverse("documents:einvoice", args=[tenant.slug, old.pk])
+        ).content.decode()
+    )
+    current.invoice.delete()
+    data["discounts"] = [dict(amount="16.00", tax="19", category="", reason="Bonus")]
+    current.save()
+    invoice = index_invoice(current, ExtractedEInvoice("test.xml", "<Invoice/>", data))
+    assert invoice.position_set.get().price == Decimal("7.88")
+    html = client.get(url).content.decode()
+    assert "7.88" in html and "Rechnungsrabatte" in html and "Bonus" in html
+
+
+def test_discount_groups():
+    data = parse_invoice_xml(b"""<Invoice>
+        <AllowanceCharge><ChargeIndicator>false</ChargeIndicator><Amount>1.01</Amount>
+        <TaxCategory><ID>S</ID><Percent>19</Percent></TaxCategory></AllowanceCharge>
+        <AllowanceCharge><ChargeIndicator>true</ChargeIndicator><Amount>4</Amount></AllowanceCharge>
+        <InvoiceLine><AllowanceCharge><ChargeIndicator>false</ChargeIndicator>
+        <Amount>2</Amount></AllowanceCharge></InvoiceLine></Invoice>""")
+    assert len(data["discounts"]) == 1
+    data["lines"] = [dict(total="10", tax=t, category="S") for t in ("19.0", "19", "7")]
+    nets, discounts = allocated_nets(data)
+    assert discounts[0]["applied"]
+    assert nets == [Decimal("9.49"), Decimal("9.50"), Decimal("10")]
+    cii = parse_invoice_xml(b"""<CrossIndustryInvoice><SupplyChainTradeTransaction>
+        <ApplicableHeaderTradeSettlement><SpecifiedTradeAllowanceCharge>
+        <ChargeIndicator><Indicator>false</Indicator></ChargeIndicator>
+        <ActualAmount>1.01</ActualAmount><CategoryTradeTax><CategoryCode>S</CategoryCode>
+        <RateApplicablePercent>19</RateApplicablePercent></CategoryTradeTax>
+        </SpecifiedTradeAllowanceCharge></ApplicableHeaderTradeSettlement>
+        </SupplyChainTradeTransaction></CrossIndustryInvoice>""")
+    assert cii["discounts"] == data["discounts"]

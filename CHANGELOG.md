@@ -21,6 +21,8 @@
 
 ### Änderungen
 
+- Die eRechnung zeigt den aktuellen Nettopreis je ganzer Einheit. Rechnungsrabatte werden anteilig eingerechnet und bei den Summen ausgewiesen. Hellgraue Positionen haben keinen Vergleichspreis.
+
 - Bei Preisänderungen ist die ganze Rechnungszeile gelb. Rote und grüne Pfeile zeigen die Richtung. Ein Klick auf den Preis öffnet den Vergleich mit Link zum früheren Beleg.
 
 - Die Artikeldatenbank markiert Preisänderungen auch direkt in der Trefferliste. Doksio erkennt Artikelnummern im Positionstext und berücksichtigt Cent-Rundungen.

@@ -3184,11 +3184,13 @@ def _invoice_for_viewer(document: Document, user) -> dict:
     data = document.einvoice_data
     if not Invoice.objects.filter(document=document).exists():
         data = _read_original_invoice(document, index_missing=True) or data
-    elif "lines" not in data:
+    elif "lines" not in data or "discounts" not in data:
         from doksio.einvoices.zugferd import parse_invoice_xml
 
         xml = Invoice.objects.values_list("xml", flat=True).get(document=document)
-        data = parse_invoice_xml(bytes(xml)) or _read_original_invoice(document) or data
+        parsed = parse_invoice_xml(bytes(xml))
+        if parsed.get("lines") or "lines" not in data:
+            data = parsed or data
     invoice = data.copy()
     if "lines" in data:
         invoice["lines"] = [dict(row) for row in data["lines"]]

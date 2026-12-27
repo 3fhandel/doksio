@@ -242,6 +242,38 @@ def _address(root: ElementTree.Element, party: str, *, cii: bool) -> str:
     return "\n".join(filter(None, [street, extra, " ".join(city).strip(), country]))
 
 
+def _header_discounts(root, *, cii):
+    parent = root
+    if cii:
+        for tag in ("SupplyChainTradeTransaction", "ApplicableHeaderTradeSettlement"):
+            parent = _find_child(parent, tag)
+            if parent is None:
+                return []
+    discounts = []
+    for node in parent:
+        if _local_name(node.tag) != (
+            "SpecifiedTradeAllowanceCharge" if cii else "AllowanceCharge"
+        ):
+            continue
+        flag = (
+            _text(node, "ChargeIndicator", "Indicator")
+            if cii
+            else _text(node, "ChargeIndicator")
+        )
+        if flag.lower() not in ("false", "0"):
+            continue
+        tax = "CategoryTradeTax" if cii else "TaxCategory"
+        discounts.append(
+            {
+                "amount": _text(node, "ActualAmount" if cii else "Amount"),
+                "tax": _text(node, tax, "RateApplicablePercent" if cii else "Percent"),
+                "category": _text(node, tax, "CategoryCode" if cii else "ID"),
+                "reason": _text(node, "Reason" if cii else "AllowanceChargeReason"),
+            }
+        )
+    return discounts
+
+
 def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
     lines = []
     tag = "IncludedSupplyChainTradeLineItem" if cii else "InvoiceLine"
@@ -254,6 +286,9 @@ def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
             row = {
                 "position": _text(line, "AssociatedDocumentLineDocument", "LineID"),
                 "article": _text(line, product, "SellerAssignedID"),
+                "category": _text(
+                    line, settlement, "ApplicableTradeTax", "CategoryCode"
+                ),
                 "name": _text(line, product, "Name"),
                 "description": _text(line, product, "Description"),
                 "price": _text(
@@ -277,6 +312,7 @@ def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
             row = {
                 "position": _text(line, "ID"),
                 "article": _text(line, "Item", "SellersItemIdentification", "ID"),
+                "category": _text(line, "Item", "ClassifiedTaxCategory", "ID"),
                 "name": _text(line, "Item", "Name"),
                 "description": _text(line, "Item", "Description"),
                 "price": _text(line, "Price", "PriceAmount"),
@@ -306,6 +342,7 @@ def _parse_cross_industry_invoice(root: ElementTree.Element) -> dict:
         "type_code": _text(root, "ExchangedDocument", "TypeCode"),
         "buyer_address": _address(root, "BuyerTradeParty", cii=True),
         "lines": _invoice_lines(root, cii=True),
+        "discounts": _header_discounts(root, cii=True),
         "delivery_references": _delivery_references(
             root, "DespatchAdviceReferencedDocument", "IssuerAssignedID"
         ),
@@ -392,6 +429,7 @@ def _parse_ubl_invoice(root: ElementTree.Element) -> dict:
         "type_code": _text(root, "InvoiceTypeCode"),
         "buyer_address": _address(root, "AccountingCustomerParty", cii=False),
         "lines": _invoice_lines(root, cii=False),
+        "discounts": _header_discounts(root, cii=False),
         "delivery_references": _delivery_references(
             root, "DespatchDocumentReference", "ID"
         ),

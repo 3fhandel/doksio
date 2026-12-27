@@ -18,7 +18,7 @@
         <thead><tr><th>Pos.</th><th>Artikel</th><th>Menge</th><th>Einzelpreis</th><th>MwSt.</th><th>Netto {{ invoice.currency }}</th></tr></thead>
         <tbody>
         {% for line in invoice.lines %}
-          <tr{% if line.previous_number %} class="table-warning"{% endif %}>
+          <tr{% if line.previous_number %} class="table-warning"{% elif line.unmatched %} class="invoice-unmatched" title="Kein Vergleichspreis verfügbar"{% endif %}>
             <td>{{ line.position|default:forloop.counter }}</td>
             <td><small>{{ line.article }}</small><br>{{ line.name }}{% if line.description %}<div class="small text-secondary">{{ line.description }}</div>{% endif %}</td>
             <td>{{ line.quantity }} {{ line.unit }}</td>
@@ -49,6 +49,17 @@
     </div>
   {% else %}
     <p class="text-secondary">Keine Artikelpositionen verfügbar.</p>
+  {% endif %}
+  {% if invoice.discounts %}
+    <section class="border-top pt-3 mt-3 text-end small">
+      <h3 class="h6">Rechnungsrabatte</h3>
+      {% for discount in invoice.discounts %}
+        <div>{{ discount.reason|default:"Rabatt" }}{% if discount.tax %} ({{ discount.tax }} % MwSt.){% endif %}:
+          <strong>−{{ discount.amount }} {{ invoice.currency }}</strong>
+          {% if discount.applied %} · in den Positionen enthalten{% else %} · nicht verteilt{% endif %}
+        </div>
+      {% endfor %}
+    </section>
   {% endif %}
   <div class="table-responsive invoice-totals ms-auto mt-4">
     <table class="table table-sm mb-0">

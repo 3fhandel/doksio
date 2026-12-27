@@ -34,6 +34,47 @@ def unit_price(net, quantity):
         return (net / quantity).quantize(Decimal("1e-8"))
 
 
+def allocated_nets(data):
+    rows = data.get("lines", [])
+    original = [number(row.get("total")) for row in rows]
+    nets = original.copy()
+    discounts = []
+    for item in data.get("discounts", []):
+        discount = dict(item, applied=False)
+        discounts.append(discount)
+        amount = number(item["amount"])
+        rate = number(item["tax"])
+        if not amount or amount < 0 or (item["tax"] and rate is None):
+            continue
+        indices = [
+            i
+            for i, row in enumerate(rows)
+            if original[i]
+            and original[i] > 0
+            and (rate is None or rate == number(row.get("tax")))
+            and (not item["category"] or row.get("category") == item["category"])
+        ]
+        if not item["tax"] and len({rows[i].get("tax") for i in indices}) > 1:
+            continue
+        base = sum(original[i] for i in indices)
+        if amount > base or amount % Decimal("0.01"):
+            continue
+        # Largest remainder distribution keeps the header discount exact to the cent.
+        shares = {i: amount * 100 * original[i] / base for i in indices}
+        cents = {i: int(value) for i, value in shares.items()}
+        remaining = int(amount * 100) - sum(cents.values())
+        ranked = sorted(indices, key=lambda i: shares[i] - cents[i], reverse=True)
+        for i in ranked[:remaining]:
+            cents[i] += 1
+        adjusted = {i: nets[i] - Decimal(cents[i]) / 100 for i in indices}
+        if any(value < 0 for value in adjusted.values()):
+            continue
+        for i, value in adjusted.items():
+            nets[i] = value
+        discount["applied"] = True
+    return nets, discounts
+
+
 @transaction.atomic
 def index_invoice(document, extracted):
     data = extracted.data
@@ -70,12 +111,13 @@ def index_invoice(document, extracted):
     if not created:
         return invoice
     positions = []
+    nets, _ = allocated_nets(data)
     for ordinal, row in enumerate(data.get("lines", [])):
         sku = row.get("article", "").strip() or labeled_sku(
             row.get("name", ""), row.get("description", "")
         )
         quantity = number(row.get("quantity"))
-        net = number(row.get("total"))
+        net = nets[ordinal]
         positions.append(
             Position(
                 invoice=invoice,
@@ -187,6 +229,8 @@ def highlight_changes(document, user, tenant, rows):
         return "Diese Rechnung ist noch nicht in der Artikeldatenbank erfasst."
     if not invoice.comparable:
         return "Für diesen Beleg ist kein Preisvergleich möglich."
+    for row in rows:
+        row["unmatched"] = True
     current = list(
         invoice.position_set.select_related("invoice")
         .defer("invoice__xml")
@@ -205,6 +249,7 @@ def highlight_changes(document, user, tenant, rows):
         if not hasattr(line, "previous") or line.ordinal >= len(rows):
             continue
         compared += 1
+        rows[line.ordinal]["unmatched"] = False
         if hasattr(line, "previous_number"):
             changed += 1
             rows[line.ordinal] = dict(
