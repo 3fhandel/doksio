@@ -1,8 +1,9 @@
 from datetime import date
 from decimal import Context, Decimal, InvalidOperation, localcontext
+from itertools import groupby
 
 from django.db import transaction
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import Exists, OuterRef, Q, Subquery
 
 from doksio.accounts.permissions import TenantPermissions
 from doksio.documents.models import Document
@@ -154,6 +155,69 @@ def price_changed(line, reference, amount, units, count):
     # Each extended line amount may have been rounded by half a cent.
     tolerance = Decimal("0.005") * (units + count * line.quantity)
     return abs(line.net * units - amount * line.quantity) > tolerance
+
+
+def comparison_filter(positions, visible, mode):
+    if not mode:
+        return positions
+    # Scan only price data, one article at a time. Search filters must not
+    # remove earlier purchases from the reference history.
+    history = (
+        visible.exclude(article_key="")
+        .exclude(unit="")
+        .filter(
+            quantity__gt=0,
+            price__gte=0,
+            invoice__issued__isnull=False,
+            article_key__in=positions.order_by().values("article_key"),
+        )
+        .exclude(invoice__number="")
+        .annotate(selected=Exists(positions.filter(pk=OuterRef("pk"))))
+        .values_list(
+            "pk",
+            "article_key",
+            "unit",
+            "net",
+            "quantity",
+            "price",
+            "invoice_id",
+            "invoice__currency",
+            "invoice__comparable",
+            "selected",
+            named=True,
+        )
+        .order_by(
+            "article_key",
+            "unit",
+            "invoice__currency",
+            "invoice__issued",
+            "invoice__document_id",
+        )
+    )
+
+    def series(p):
+        return p.article_key, p.unit, p.invoice__currency
+
+    matched = []
+    for _, lines in groupby(history.iterator(chunk_size=2000), series):
+        reference = None
+        for _, group in groupby(lines, lambda p: p.invoice_id):
+            batch = list(group)
+            if reference is not None:
+                for p in batch:
+                    if (
+                        p.selected
+                        and len(p.invoice__currency) == 3
+                        and (mode == "missing" or price_changed(p, *reference))
+                    ):
+                        matched.append(p.pk)
+            if batch[0].invoice__comparable:
+                amount = sum(p.net for p in batch)
+                units = sum(p.quantity for p in batch)
+                reference = (unit_price(amount, units), amount, units, len(batch))
+    if mode == "missing":
+        return positions.exclude(pk__in=matched)
+    return positions.filter(pk__in=matched)
 
 
 def highlight_page(lines, visible):

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Artikeldatenbank | {{ tenant.name }}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font: 10pt/1.35 system-ui, sans-serif; color: #202c33; }
+    h1 { font-size: 15pt; margin: 0; }
+    p { margin: 4pt 0 9pt; }
+    table { border-collapse: collapse; width: 100%; font-size: 9pt; }
+    th, td { padding: 5pt; border-bottom: 1px solid #bbc6cb; text-align: left; vertical-align: top; }
+    th { border-block: 1.5pt solid #536775; }
+    th:nth-child(n+4), td:nth-child(n+4) { text-align: right; }
+    td:nth-child(-n+3) { overflow-wrap: anywhere; }
+    td:nth-child(n+4) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    small { display: block; color: #485762; }
+    tr { break-inside: avoid; }
+    thead { display: table-header-group; }
+    @media print { button { display: none; } }
+    @media screen { body { margin: 2rem; } button { float: right; padding: .5rem 1rem; } }
+  </style>
+</head>
+<body>
+  <button type="button" onclick="window.print()">Drucken</button>
+  <h1>Artikeldatenbank · {{ tenant.name }}</h1>
+  <p>{% now "d.m.Y H:i" %} Uhr · {{ count }} Position{{ count|pluralize:"en" }}
+    {% for label,value in filters %} · {{ label }}: {{ value }}{% endfor %}</p>
+  <table>
+    <thead><tr><th>Artikel</th><th>Lieferant</th><th>Rechnung</th><th>Menge</th><th>Netto je Einheit</th><th>Netto gesamt</th></tr></thead>
+    <tbody>
+      {% for p in rows %}
+        <tr>
+          <td><strong>{{ p.sku }}</strong> {{ p.name|default:p.description }}</td>
+          <td>{{ p.invoice.supplier }}</td>
+          <td>{{ p.invoice.number }}<small>{{ p.invoice.issued|date:"d.m.Y" }}</small></td>
+          <td>{{ p.display_quantity|default:"–" }} {{ p.unit }}</td>
+          <td>{{ p.display_price|default:"–" }} {{ p.invoice.currency }}
+            {% if p.previous_number %}<small>Zuvor {{ p.display_previous }}{% if p.percent != None %} ({% if p.increased %}+{% endif %}{{ p.display_percent }} %){% endif %}</small>
+            {% elif p.previous == None %}<small>Kein Vergleichspreis</small>{% endif %}
+          </td>
+          <td>{{ p.display_net|default:"–" }} {{ p.invoice.currency }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <script>window.addEventListener("load", () => window.print());</script>
+</body>
+</html>

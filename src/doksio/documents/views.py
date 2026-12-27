@@ -2283,6 +2283,34 @@ def document_import_batch_item_assignment(
     )
 
 
+def einvoice_position_review(request, tenant_slug, document_id, position_id):
+    from doksio.einvoices.models import Position
+    from doksio.documents.models import DocumentReviewMarker
+
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    tenant = get_tenant_for_user(request.user, tenant_slug)
+    if tenant is None:
+        raise PermissionDenied
+    document = get_object_or_404(
+        Document, pk=document_id, tenant=tenant, status=Document.Status.ACTIVE
+    )
+    if not can_view_document(request.user, document):
+        raise PermissionDenied
+    symbol = request.POST.get("symbol")
+    if symbol not in ["", *DocumentReviewMarker.Symbol.values]:
+        return JsonResponse({"error": "invalid_symbol"}, status=400)
+    position = Position.objects.filter(
+        pk=position_id, invoice__document=document, invoice__tenant=tenant
+    )
+    if not position.filter(review_symbol=request.POST.get("previous")).update(
+        review_symbol=symbol
+    ):
+        existing = get_object_or_404(position)
+        return JsonResponse({"symbol": existing.review_symbol}, status=409)
+    return JsonResponse({"symbol": symbol})
+
+
 def document_einvoice(request, tenant_slug, document_id):
     tenant = get_tenant_for_user(request.user, tenant_slug)
     if tenant is None:
@@ -3180,7 +3208,7 @@ def document_merge(
 def _invoice_for_viewer(document: Document, user) -> dict:
     from doksio.einvoices.catalog import highlight_changes
     from doksio.einvoices.presentation import present_invoice
-    from doksio.einvoices.models import Invoice
+    from doksio.einvoices.models import Invoice, Position
     data = document.einvoice_data
     if not Invoice.objects.filter(document=document).exists():
         data = _read_original_invoice(document, index_missing=True) or data
@@ -3194,6 +3222,19 @@ def _invoice_for_viewer(document: Document, user) -> dict:
     invoice = data.copy()
     if "lines" in data:
         invoice["lines"] = [dict(row) for row in data["lines"]]
+        if document.status == Document.Status.ACTIVE:
+            invoice["document_id"] = document.pk
+            invoice["review_symbols"] = (
+                ("check", "Grüner Haken", "✓"),
+                ("exclamation", "Rotes Ausrufezeichen", "!"),
+                ("question", "Gelbes Fragezeichen", "?"),
+            )
+            reviews = Position.objects.filter(
+                invoice__document=document, invoice__tenant=document.tenant
+            ).values_list("ordinal", "pk", "review_symbol")
+            for ordinal, pk, symbol in reviews:
+                if ordinal < len(invoice["lines"]):
+                    invoice["lines"][ordinal].update(review_id=pk, review_symbol=symbol)
         invoice["comparison"] = highlight_changes(
             document, user, document.tenant, invoice["lines"]
         )

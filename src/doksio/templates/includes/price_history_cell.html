@@ -4,5 +4,14 @@
             data-price-history="{% url 'price_history' tenant_slug position_id %}">
       {% include "includes/icons.html" with icon="bar-chart" %}
     </button>
+  {% elif unmatched %}
+    <button type="button" class="price-history-trigger text-secondary" data-price-info
+            title="Keine Vergleichsdaten" aria-label="Keine Vergleichsdaten"
+            aria-expanded="false" aria-controls="price-missing-{{ row }}">
+      {% include "includes/icons.html" with icon="info" %}
+    </button>
+    <div popover="auto" class="invoice-price-info" id="price-missing-{{ row }}">
+      Für diesen Artikel liegt kein passender früherer Einkaufspreis zum Vergleich vor.
+    </div>
   {% endif %}
 </td>

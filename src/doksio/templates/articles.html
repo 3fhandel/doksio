@@ -4,12 +4,27 @@
 {% block title %}Artikeldatenbank | Doksio{% endblock %}
 {% block body %}
 <main class="app-page container-fluid px-4">
-  <h1 class="h3 mb-3">{% if history %}Einkaufshistorie{% else %}Artikeldatenbank{% endif %}</h1>
+  <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0">{% if history %}Einkaufshistorie{% else %}Artikeldatenbank{% endif %}</h1>
+    {% if page.paginator.count %}
+      <div class="dropdown">
+        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Drucken" aria-label="Drucken">
+          {% include "includes/icons.html" with icon="printer" %}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><a class="dropdown-item" href="{% querystring print='page' %}" target="_blank" rel="noopener">Aktuelle Seite drucken ({{ page|length }})</a></li>
+          {% if page.has_other_pages %}
+            <li><a class="dropdown-item" href="{% querystring print='all' page=None %}" target="_blank" rel="noopener">Alle Treffer drucken ({{ page.paginator.count }})</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    {% endif %}
+  </div>
   <form method="get" class="mb-4">
     {% if history %}<input type="hidden" name="article" value="{{ history }}">{% endif %}
     <div class="row g-2 align-items-end">
       {% for field in form %}
-        <div class="{% if forloop.first %}col-md-6{% else %}col-md-3 col-sm-6{% endif %}">
+        <div class="{% if forloop.counter > 9 %}col-md-4 col-sm-6{% elif forloop.first %}col-md-6{% else %}col-md-3 col-sm-6{% endif %}">
           <label for="{{ field.id_for_label }}" class="form-label small mb-1">{{ field.label }}</label>
           {{ field }}<div class="small text-danger">{{ field.errors }}</div>
         </div>
@@ -32,7 +47,7 @@
           <td>{{ p.invoice.supplier }}</td>
           <td><a href="{% url 'documents:detail' tenant.slug p.invoice.document_id %}">{{ p.invoice.number|default:"Zum Beleg" }}</a>
             <div class="text-secondary">{{ p.invoice.issued|date:"d.m.Y" }}</div></td>
-          <td class="text-end text-nowrap">{{ p.quantity|floatformat:"-10"|default:"–" }} {{ p.unit }}</td>
+          <td class="text-end text-nowrap">{{ p.display_quantity|default:"–" }} {{ p.unit }}</td>
           <td class="text-end text-nowrap fw-semibold{% if p.previous_number %} table-warning{% endif %}">
             {% if p.previous_number %}
               {% include "includes/invoice_price.html" with line=p price=p.display_price previous=p.display_previous currency=p.invoice.currency tenant_slug=tenant.slug %}
@@ -41,7 +56,7 @@
               {{ p.display_price|default:"–" }} {{ p.invoice.currency }}
             {% endif %}
           </td>
-          {% include "includes/price_history_cell.html" with tenant_slug=tenant.slug position_id=p.history_position_id only %}
+          {% include "includes/price_history_cell.html" with tenant_slug=tenant.slug position_id=p.history_position_id unmatched=True row=forloop.counter only %}
           <td class="text-end text-nowrap">{{ p.display_net|default:"–" }} {{ p.invoice.currency }}</td>
         </tr>
       {% empty %}<tr><td colspan="7" class="text-secondary py-4 text-center">Keine passenden Rechnungspositionen gefunden.</td></tr>{% endfor %}

@@ -3444,6 +3444,24 @@ body {
   overflow: visible;
 }
 
+.invoice-check-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: .2rem .3rem;
+  background: white;
+  border: 1px solid var(--doksio-border);
+  border-radius: .35rem;
+  box-shadow: 0 .2rem .6rem #10284022;
+}
+.invoice-check-menu:popover-open { display: flex; gap: .25rem; }
+.invoice-check::before { content: "✓"; color: #198754; }
+.invoice-check[data-symbol=""]::before { color: #556370; opacity: .25; }
+.invoice-check[data-symbol=""]:hover::before { color: #198754; opacity: .7; }
+.invoice-check[data-symbol="exclamation"]::before { content: "!"; color: #c62828; }
+.invoice-check[data-symbol="question"]::before { content: "?"; color: #9a6700; }
+.invoice-check:disabled { opacity: .55; }
+
 .price-history-column { width: 1.75rem; }
 .price-history-trigger {
   display: inline-grid;

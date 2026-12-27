@@ -4,11 +4,13 @@ from .catalog import allocated_nets, number, unit_price
 from .models import InvoiceSettings
 
 
-def format_amount(value, settings, *, unit=False, places=None):
+def format_price(value, settings):
+    return format_amount(value, settings, places=settings.decimals)
+
+
+def format_amount(value, settings, *, places=None):
     if value is None or value == "":
         return ""
-    if unit:
-        places = settings.decimals
     german = settings.amount_format == "de"
     if isinstance(value, str) and places is None and not german:
         return value
@@ -54,20 +56,18 @@ def present_invoice(invoice, tenant):
             row["price"] = price
             row.pop("basis", None)
         if net != number(row.get("total")):
-            row["total"] = format_amount(net, settings, places=2)
+            row["total"] = format(net, ".2f")
+        for field in ("price", "previous", "effective"):
+            if field in row:
+                row[field] = format_price(row[field], settings)
+        if row.get("percent") is not None:
+            row["display_percent"] = format_amount(row["percent"], settings, places=2)
         for field in (
             "quantity",
             "basis",
             "total",
             "tax",
-            "price",
-            "previous",
-            "effective",
         ):
             if field in row:
-                row[field] = format_amount(
-                    row[field],
-                    settings,
-                    unit=field in ("price", "previous", "effective"),
-                )
+                row[field] = format_amount(row[field], settings)
     return invoice

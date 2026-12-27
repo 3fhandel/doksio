@@ -40,7 +40,7 @@
       loadHistory(history.dataset.priceHistory);
       return;
     }
-    const button = event.target.closest(".invoice-price");
+    const button = event.target.closest(".invoice-price, [data-price-info]");
     if (!button) return;
     const popup = document.getElementById(button.getAttribute("aria-controls"));
     if (!popup || popup.matches(":popover-open")) return;

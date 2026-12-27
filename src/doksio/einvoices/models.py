@@ -42,6 +42,7 @@ class Invoice(models.Model):
 
 
 class Position(models.Model):
+    review_symbol = models.CharField(max_length=16, blank=True, default="")
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE)
     ordinal = models.PositiveIntegerField()
     sku = models.TextField()

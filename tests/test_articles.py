@@ -85,6 +85,7 @@ def test_credit_uses_but_never_replaces_purchase(client, setup_catalog, credit_t
             assert "Rechnung R-1 vom 01.10.2026" in html
     assert response.content.decode().count("invoice-unmatched") == 1
     assert response.content.decode().count("data-price-history=") == 3
+    assert response.content.decode().count("data-price-info") == 1
 
 
 def test_comparison(client, setup_catalog):
@@ -180,6 +181,15 @@ def test_price_popup_and_settings(setup_catalog, client):
     assert 'popover="auto"' in articles and "invoice-prices.js" in articles
     assert "↓" in articles and "-12,50 %" in articles
     assert "Zuvor 4,00" in articles and "Jetzt 3,50" in articles
+    history = reverse(
+        "price_history", args=[tenant.slug, current.invoice.position_set.get().pk]
+    )
+    plot = client.get(history).content.decode()
+    assert "3,50 EUR je C62" in plot and "4,00 EUR je C62" in plot
+    printed = client.get(
+        reverse("articles", args=[tenant.slug]), {"print": "all"}
+    ).content.decode()
+    assert "3,50 EUR" in printed and "Zuvor 4,00" in printed
     assert reverse("documents:detail", args=[tenant.slug, old.pk]) in articles
     assert 'target="_blank"' in html
     assert reverse("documents:detail", args=[tenant.slug, old.pk]) in html
@@ -194,9 +204,76 @@ def test_price_popup_and_settings(setup_catalog, client):
     assert "3500.00" in client.get(viewer).content.decode()
 
 
+def test_position_review(client, setup_catalog):
+    tenant, role, buy = setup_catalog
+    doc = buy(1, [(1, 2), (1, 3)])
+    other = buy(2, [(1, 2)])
+    first, second = doc.invoice.position_set.order_by("ordinal")
+    viewer = reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+
+    def endpoint(slug, doc_id):
+        return reverse(
+            "documents:einvoice_position_review", args=[slug, doc_id, first.pk]
+        )
+
+    url = endpoint(tenant.slug, doc.pk)
+    assert client.get(url).status_code == 405
+    assert client.post(url, {"symbol": "unknown", "previous": ""}).status_code == 400
+    payload = {"symbol": "check", "previous": ""}
+    assert client.post(endpoint(tenant.slug, other.pk), payload).status_code == 404
+    foreign = Tenant.objects.create(name="Other", slug="other")
+    assert client.post(endpoint(foreign.slug, doc.pk), payload).status_code == 403
+    assert client.post(url, payload).status_code == 200
+    assert client.post(url, payload).status_code == 409
+    previous = "check"
+    for symbol in ["question", "exclamation", ""]:
+        html = client.get(viewer).content.decode()
+        assert html.count("data-position-review=") == 2
+        assert f'data-symbol="{previous}"' in html
+        assert (
+            client.post(url, {"symbol": symbol, "previous": previous}).status_code
+            == 200
+        )
+        previous = symbol
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.review_symbol == second.review_symbol == ""
+    role.can_access_all_document_spaces = False
+    role.save()
+    assert client.post(url, payload).status_code == 403
+
+
+def test_development_filter_and_print(client, setup_catalog):
+    tenant, _, buy = setup_catalog
+    buy(1, [(1, 4)])
+    buy(2, [(1, 4)])
+    buy(3, [(1, 5)] * 41)
+    url = reverse("articles", args=[tenant.slug])
+    missing = client.get(url, {"development": "missing"})
+    assert missing.context["page"].paginator.count == 1
+    assert missing.context["page"][0].invoice.number == "R-1"
+    filters = {"development": "changed", "start": "03.10.2026"}
+    changed = client.get(url, filters)
+    assert changed.context["page"].paginator.count == 41
+    assert "Alle Treffer drucken (41)" in changed.content.decode()
+    single = client.get(url, {**filters, "page": 2, "print": "page"})
+    assert single.content.decode().count("Zuvor 4") == 1
+    full = client.get(url, {**filters, "print": "all"})
+    assert full.content.decode().count("Zuvor 4") == 41
+    assert "Nur Änderungen" in full.content.decode()
+    assert "app-sidebar" not in full.content.decode()
+
+
 def test_price_history(setup_catalog, client):
     tenant, role, buy = setup_catalog
     old = buy(1, [(3, 3), (1, 5)])
+    html = client.get(
+        reverse("documents:einvoice", args=[tenant.slug, old.pk])
+    ).content.decode()
+    assert html.count("data-price-info") == 2
+    assert 'id="price-missing-2"' in html
+    assert "kein passender früherer Einkaufspreis" in html
+    assert "data-price-history=" not in html
     buy(2, [(2, 4)])
     buy(2, [(1, 8)], type_code="381")
     buy(3, [(1, 7)], unit="KG")

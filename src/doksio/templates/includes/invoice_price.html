@@ -7,7 +7,7 @@
   <strong>Netto je {{ line.unit }}</strong>
   <div>Zuvor {{ previous }} {{ currency }}</div>
   <div>Jetzt {{ price }} {{ currency }}
-    {% if line.percent != None %}<strong>({% if line.increased %}+{% endif %}{{ line.percent|floatformat:2 }} %)</strong>{% endif %}
+    {% if line.percent != None %}<strong>({% if line.increased %}+{% endif %}{{ line.display_percent }} %)</strong>{% endif %}
   </div>
   <a target="_blank" rel="noopener" href="{% url 'documents:detail' tenant_slug line.previous_document %}">Rechnung {{ line.previous_number }} vom {{ line.previous_date|date:"d.m.Y" }}</a>
 </div>

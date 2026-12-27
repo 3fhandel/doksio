@@ -54,6 +54,7 @@ def test_help_overview_shows_user_topics_and_hides_restricted_topics(client):
     assert "Workflow, Schritt und Aufgabe" in content
     assert "Wiedervorlagen" in content
     assert "Dokumente aufteilen und zusammenführen" in content
+    assert "Rechnungspositionen prüfen" in content
     assert "Bilder werden dabei als einzelne Seiten" in content
     assert "standardmäßig stehen die neuesten oben" in content
     assert "Profil &gt; Wiedervorlagen" in content
@@ -116,6 +117,8 @@ def test_help_overview_shows_administration_to_tenant_admin(client):
     assert "Auch Gutschriften werden verglichen" in content
     assert "In der Artikeldatenbank ist nur das Preisfeld gelb" in content
     assert "Preisentwicklung ansehen" in content
+    assert "Preise filtern und drucken" in content
+    assert "Info-Symbol neben dem Preis" in content
     assert "Rechts steht der neueste Einkauf" in content
     assert "Speicher für E-Rechnungen" in content
     assert "Beträge in eRechnungen" in content

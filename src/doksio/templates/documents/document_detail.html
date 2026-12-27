@@ -927,6 +927,7 @@
 
 {% block extra_body %}
   {% include "includes/price_history_dialog.html" %}
+  <script src="{% static 'js/invoice-review.js' %}"></script>
   {{ mention_suggestions|json_script:"document-comment-mention-users" }}
   <script src="{% static 'js/document-mentions.js' %}?v=2"></script>
   <script src="{% static 'js/document-metadata.js' %}?v=3"></script>

@@ -6,6 +6,12 @@
 
 ### Neuerungen
 
+- In der eRechnung lassen sich einzelne Positionen abhaken oder per Rechtsklick mit einem Ausrufe- oder Fragezeichen markieren. Die Markierungen bleiben für alle am Beleg sichtbar.
+
+- Die Artikeldatenbank filtert nach Preisänderungen oder fehlenden Vergleichspreisen. Über das Druckersymbol kannst du die aktuelle Seite oder alle gefilterten Treffer drucken.
+
+- Bei hellgrauen Artikeln erklärt ein Info-Symbol neben dem Preis, dass keine passenden Vergleichsdaten vorliegen.
+
 - Das Diagrammsymbol neben dem Einzelpreis zeigt auch bei unverändertem Preis die Einkaufspreise als Kurve und Tabelle. Der Zeitraum ist frei wählbar und umfasst zunächst zwölf Monate bis zum Belegdatum.
 
 - Unter Einstellungen > eRechnungen lassen sich Zahlenformat und Nachkommastellen der Einzelpreise für den Mandanten festlegen.
@@ -22,6 +28,8 @@
 - Workflow-Schritte können immer, nur mit oder nur ohne erkannte E-Rechnung ausgeführt werden. Übersprungene Schritte erscheinen im Dokumenten-Log.
 
 ### Änderungen
+
+- Rechnung, Artikeldatenbank, Druckansicht und Preisentwicklung verwenden auch in den Hinweisen das eingestellte Preisformat.
 
 - Die Preisentwicklung zeigt neuere Einkäufe rechts. Jeder Rechnungspunkt zeigt beim Darüberfahren Datum, Preis und Rechnungsnummer.
 

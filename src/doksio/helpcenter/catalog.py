@@ -256,6 +256,14 @@ HELP_TOPICS = (
                 ),
             ),
             HelpSection(
+                title="Rechnungspositionen prüfen",
+                text="Am Ende jeder Position im Reiter eRechnung steht ein blasser Haken. "
+                "Klicke ihn an, um die Position abzuhaken. Mit Rechtsklick wählst du "
+                "einen grünen Haken, ein rotes Ausrufezeichen oder ein gelbes Fragezeichen. "
+                "Ein Klick auf eine gesetzte Markierung entfernt sie. Alle mit Zugriff "
+                "auf den Beleg sehen die gespeicherten Zeichen und können sie ändern.",
+            ),
+            HelpSection(
                 title="Prüfhilfen",
                 text=(
                     "Die normale Prüfhilfe unterstützt beim zeilenweisen Lesen. "
@@ -545,7 +553,16 @@ HELP_TOPICS = (
                 "Positionen auf dem früheren Beleg zählt deren Gesamtbetrag geteilt durch "
                 "die Gesamtmenge. Über der Rechnungstabelle steht, wie viele Positionen verglichen "
                 "wurden. Hellgraue Zeilen haben keinen passenden Vergleichspreis. "
+                "Klicke auf das Info-Symbol neben dem Preis für einen kurzen Hinweis. "
                 "Fehlen ältere Belege, kann die Administration sie unter Wartung nachtragen.",
+            ),
+            HelpSection(
+                title="Preise filtern und drucken",
+                text="Wähle unter Preisentwicklung „Nur Änderungen“ für gelbe Preise "
+                "oder „Nur ohne Entwicklung“ für Positionen ohne Vergleichspreis. "
+                "Mit „Alle Artikel“ hebst du diesen Filter auf. Klicke auf Suchen und "
+                "dann auf das Druckersymbol. Bei mehreren Seiten kannst du die aktuelle "
+                "Seite oder alle Treffer mit den angewendeten Filtern drucken.",
             ),
             HelpSection(
                 title="Preisentwicklung ansehen",

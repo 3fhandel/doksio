@@ -21,9 +21,9 @@
         <path d="{{ price_path }}" fill="none" stroke="#087e75" stroke-width="2" vector-effect="non-scaling-stroke"/>
       </svg>
       {% for p in points %}
-        <button type="button" class="price-point" aria-label="{{ p.invoice__issued|date:'d.m.Y' }} · Rechnung {{ p.invoice__number }} · {{ p.exact }} {{ line.invoice.currency }} je {{ line.unit }}" style="left:calc({{ p.x|stringformat:'d' }} * 0.1%);top:calc({{ p.y|stringformat:'d' }} * 0.5%)">
+        <button type="button" class="price-point" aria-label="{{ p.invoice__issued|date:'d.m.Y' }} · Rechnung {{ p.invoice__number }} · {{ p.price }} {{ line.invoice.currency }} je {{ line.unit }}" style="left:calc({{ p.x|stringformat:'d' }} * 0.1%);top:calc({{ p.y|stringformat:'d' }} * 0.5%)">
           <span class="price-tip" style="transform:translateX(calc({{ p.x|stringformat:'d' }} * -0.1%))">
-            <strong>{{ p.exact }} {{ line.invoice.currency }} je {{ line.unit }}</strong><br>
+            <strong>{{ p.price }} {{ line.invoice.currency }} je {{ line.unit }}</strong><br>
             {{ p.invoice__issued|date:"d.m.Y" }} · Rechnung {{ p.invoice__number }}
           </span>
         </button>
@@ -38,7 +38,7 @@
       <tbody>{% for p in points reversed %}
         <tr><td>{{ p.invoice__issued|date:"d.m.Y" }}</td>
           <td><a href="{% url 'documents:detail' tenant.slug p.invoice__document_id %}" target="_blank" rel="noopener">{{ p.invoice__number }}</a></td>
-          <td class="text-end">{{ p.units|floatformat:"-3" }}</td>
+          <td class="text-end">{{ p.display_units }}</td>
           <td class="text-end fw-semibold">{{ p.price }} {{ line.invoice.currency }}</td></tr>
       {% endfor %}</tbody>
     </table>
