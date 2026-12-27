@@ -170,7 +170,8 @@ HELP_TOPICS = (
                 text=(
                     "Links stehen Arbeitsinformationen und Aktionen, rechts die "
                     "Vorschau. Über den Reiter „eRechnung“ siehst du die "
-                    "Rechnungsdaten und Artikelpositionen. Bei reinen XML-Rechnungen "
+                    "Rechnungsdaten und Artikelpositionen. Die Tabelle unten zeigt "
+                    "Netto, Steuer und Brutto je Steuersatz. Bei reinen XML-Rechnungen "
                     "öffnet sich diese Ansicht direkt. Den Volltext findest du unter "
                     "der PDF-Vorschau. In der PDF-Toolbar kannst du das "
                     "aktuelle Dokument durchsuchen und zwischen Fundstellen "

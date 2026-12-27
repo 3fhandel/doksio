@@ -12,6 +12,10 @@
 - Der Mailimport kann Belege ohne erkannte E-Rechnung gesondert behandeln, Absender informieren und den Beleg auf Wunsch trotzdem importieren.
 - Workflow-Schritte können immer, nur mit oder nur ohne erkannte E-Rechnung ausgeführt werden. Übersprungene Schritte erscheinen im Dokumenten-Log.
 
+### Änderungen
+
+- Die eRechnung zeigt Nummer und Datum oben, den Empfänger links und den Rechnungssteller rechts. Die Summentabelle weist Netto, Steuer und Brutto je Steuersatz aus.
+
 ## Build 20261122-2159
 
 **Datum/Uhrzeit:** 22.11.2026, 21:59 Uhr

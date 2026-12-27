@@ -1,8 +1,14 @@
 <article class="invoice-sheet">
-  <h2 class="h5">Rechnung {{ invoice.invoice_number }}</h2>
+  <header class="d-flex flex-wrap justify-content-between gap-2 border-bottom pb-3">
+    <h2 class="h5 mb-0">Rechnung</h2>
+    <div class="text-end">
+      Rechnungsnummer <strong>{{ invoice.invoice_number }}</strong><br>
+      Rechnungsdatum <strong>{{ invoice.invoice_date }}</strong>
+    </div>
+  </header>
   <div class="row g-3 my-2">
-    <div class="col-sm-6"><small>Absender</small><br><strong>{{ invoice.seller_name|default:"–" }}</strong><div>{{ invoice.seller_address|linebreaksbr }}</div></div>
     <div class="col-sm-6"><small>Empfänger</small><br><strong>{{ invoice.buyer_name|default:"–" }}</strong><div>{{ invoice.buyer_address|linebreaksbr }}</div></div>
+    <div class="col-sm-6 text-sm-end"><small>Rechnungssteller</small><br><strong>{{ invoice.seller_name|default:"–" }}</strong><div>{{ invoice.seller_address|linebreaksbr }}</div></div>
   </div>
   {% if invoice.delivery_references %}<p>Lieferscheine {{ invoice.delivery_references|join:", " }}</p>{% endif %}
   {% if invoice.lines %}
@@ -26,56 +32,33 @@
   {% else %}
     <p class="text-secondary">Keine Artikelpositionen verfügbar.</p>
   {% endif %}
-  <dl class="document-einvoice-data">
-    {% if invoice.invoice_number %}
-      <dt>Rechnungsnummer</dt>
-      <dd>{{ invoice.invoice_number }}</dd>
-    {% endif %}
-    {% if invoice.invoice_date %}
-      <dt>Rechnungsdatum</dt>
-      <dd>{{ invoice.invoice_date }}</dd>
-    {% endif %}
-    {% if invoice.currency %}
-      <dt>Währung</dt>
-      <dd>{{ invoice.currency }}</dd>
-    {% endif %}
-    {% if invoice.line_total_amount %}
-      <dt>Zeilensumme</dt>
-      <dd>{{ invoice.line_total_amount }}</dd>
-    {% endif %}
-    {% if invoice.tax_basis_total_amount %}
-      <dt>Steuerbasis</dt>
-      <dd>{{ invoice.tax_basis_total_amount }}</dd>
-    {% endif %}
-    {% if invoice.tax_total_amount %}
-      <dt>Steuerbetrag</dt>
-      <dd>{{ invoice.tax_total_amount }}</dd>
-    {% endif %}
-    {% if invoice.tax_breakdown %}
-      <dt>Umsätze nach Steuer</dt>
-      <dd>
-        <div class="document-einvoice-tax-table">
-          <div class="document-einvoice-tax-head">Steuersatz</div>
-          <div class="document-einvoice-tax-head">Netto</div>
-          <div class="document-einvoice-tax-head">Steuer</div>
-          {% for tax_row in invoice.tax_breakdown %}
-            <div>
-              {% if tax_row.rate %}{{ tax_row.rate }} %{% else %}Ohne Satz{% endif %}
-              {% if tax_row.category %}<span class="text-secondary">({{ tax_row.category }})</span>{% endif %}
-            </div>
-            <div>{{ tax_row.net_amount }}</div>
-            <div>{{ tax_row.tax_amount|default:"-" }}</div>
-          {% endfor %}
-        </div>
-      </dd>
-    {% endif %}
-    {% if invoice.grand_total_amount %}
-      <dt>Gesamtbetrag</dt>
-      <dd>{{ invoice.grand_total_amount }}</dd>
-    {% endif %}
-    {% if invoice.due_payable_amount %}
-      <dt>Zahlbetrag</dt>
-      <dd>{{ invoice.due_payable_amount }}</dd>
-    {% endif %}
-  </dl>
+  <div class="table-responsive invoice-totals ms-auto mt-4">
+    <table class="table table-sm mb-0">
+      <caption class="visually-hidden">Umsätze nach Steuer</caption>
+      <thead>
+        <tr><th>Steuersatz</th><th>Netto</th><th>Steuer</th><th>Brutto</th></tr>
+      </thead>
+      <tbody>
+        {% for row in invoice.tax_breakdown %}
+          <tr>
+            <td>{% if row.rate %}{{ row.rate }} %{% else %}{{ row.category|default:"–" }}{% endif %}</td>
+            <td>{{ row.net_amount }}</td>
+            <td>{{ row.tax_amount|default:"–" }}</td>
+            <td>{{ row.gross_amount|default:"–" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="table-light fw-semibold">
+          <th>Gesamt {{ invoice.currency }}</th>
+          <td>{{ invoice.tax_basis_total_amount|default:"–" }}</td>
+          <td>{{ invoice.tax_total_amount|default:"–" }}</td>
+          <td>{{ invoice.grand_total_amount|default:"–" }}</td>
+        </tr>
+        {% if invoice.due_payable_amount %}
+          <tr class="fw-bold"><th colspan="3">Zahlbetrag</th><td>{{ invoice.due_payable_amount }} {{ invoice.currency }}</td></tr>
+        {% endif %}
+      </tfoot>
+    </table>
+  </div>
 </article>

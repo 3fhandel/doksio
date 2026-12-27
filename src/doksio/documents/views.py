@@ -5,7 +5,9 @@ import logging
 import re
 import shlex
 import uuid
-from datetime import timedelta
+from contextlib import suppress
+from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from urllib.parse import quote, urlencode
 
 from django.contrib import messages
@@ -3178,9 +3180,27 @@ def document_merge(
 
 def _invoice_for_viewer(document: Document) -> dict:
     data = document.einvoice_data
-    if "lines" in data:
-        return data
-    return _read_original_invoice(document) or data
+    if "lines" not in data:
+        data = _read_original_invoice(document) or data
+    invoice = data.copy()
+    date_text = data.get("invoice_date", "")
+    for pattern in ("%Y%m%d", "%Y-%m-%d"):
+        try:
+            invoice["invoice_date"] = datetime.strptime(date_text, pattern).strftime(
+                "%d.%m.%Y"
+            )
+            break
+        except ValueError:
+            continue
+    invoice["tax_breakdown"] = []
+    for row in data.get("tax_breakdown", []):
+        amounts = row.copy()
+        if row.get("net_amount") and row.get("tax_amount"):
+            with suppress(InvalidOperation):
+                gross = Decimal(row["net_amount"]) + Decimal(row["tax_amount"])
+                amounts["gross_amount"] = format(gross, ".2f")
+        invoice["tax_breakdown"].append(amounts)
+    return invoice
 
 
 def _delivery_references_for_document(document: Document) -> list[str]:

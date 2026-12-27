@@ -70,6 +70,7 @@ def test_help_overview_shows_user_topics_and_hides_restricted_topics(client):
     assert "Beim Lösen einer bestehenden Verknüpfung" in content
     assert "Lieferscheinnummern" in content
     assert "Rechnungsdaten und Artikelpositionen" in content
+    assert "Netto, Steuer und Brutto je Steuersatz" in content
     assert "Schnellvorschau der Originaldatei" in content
     assert "Ein Klick auf ein Seitenthumbnail" in content
     assert "zentralen Titelfindung der jeweiligen Zielbox" in content

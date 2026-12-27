@@ -412,6 +412,9 @@ def _parse_ubl_invoice(root: ElementTree.Element) -> dict:
         ),
         "currency": _text(root, "DocumentCurrencyCode"),
         "line_total_amount": _text(root, "LegalMonetaryTotal", "LineExtensionAmount"),
+        "tax_basis_total_amount": _text(
+            root, "LegalMonetaryTotal", "TaxExclusiveAmount"
+        ),
         "tax_total_amount": _text(root, "TaxTotal", "TaxAmount"),
         "grand_total_amount": _text(root, "LegalMonetaryTotal", "TaxInclusiveAmount"),
         "due_payable_amount": _text(root, "LegalMonetaryTotal", "PayableAmount"),

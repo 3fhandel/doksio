@@ -3421,13 +3421,23 @@ body {
   min-width: 10rem;
 }
 
-.invoice-sheet .document-einvoice-data {
-  padding: 0;
-  grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr);
+.invoice-totals {
+  width: fit-content;
+  max-width: 100%;
 }
 
-.invoice-sheet .document-einvoice-tax-table {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.invoice-sheet .invoice-totals :is(td, th) {
+  text-align: right;
+  white-space: nowrap;
+  padding: 0.45rem 0.7rem;
+}
+
+.invoice-sheet .invoice-totals tr > :first-child {
+  text-align: left;
+}
+
+.invoice-sheet .invoice-totals tfoot tr > th[colspan] {
+  text-align: right;
 }
 
 .document-einvoice-data {

@@ -2678,6 +2678,11 @@ def test_document_detail_shows_einvoice_tab(client):
     assert "Muster GmbH" in content
     assert "Umsätze nach Steuer" in content
     assert "7.00 %" in content
+    assert "07.07.2026" in content
+    assert "107.00" in content
+    assert "238.00" in content
+    assert content.index("Empfänger") < content.index("Rechnungssteller")
+    assert content.index("Rechnungsdatum") < content.index("Apfelsaft")
     assert "19.00 %" in content
     assert "urn:factur-x.eu:1p0:basic" not in content
     assert "Quelldatei" not in content
