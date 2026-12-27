@@ -2687,6 +2687,19 @@ def test_document_detail_shows_einvoice_tab(client):
     assert "urn:factur-x.eu:1p0:basic" not in content
     assert "Quelldatei" not in content
 
+    from unittest.mock import patch
+
+    from doksio.einvoices.models import Invoice
+    from doksio.einvoices.tasks import index_batch
+
+    original_xml = bytes(Invoice.objects.get(document=document).xml)
+    Invoice.objects.filter(document=document).delete()
+    with patch("doksio.einvoices.tasks.refresh_statistics.delay"):
+        index_batch(tenant.pk)
+    restored = Invoice.objects.get(document=document)
+    assert bytes(restored.xml) == original_xml
+    assert restored.position_set.filter(name="Apfelsaft").exists()
+
 
 @pytest.mark.django_db
 def test_document_detail_renders_image_preview(client):

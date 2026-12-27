@@ -21,7 +21,14 @@
             <td>{{ line.position|default:forloop.counter }}</td>
             <td><small>{{ line.article }}</small><br>{{ line.name }}{% if line.description %}<div class="small text-secondary">{{ line.description }}</div>{% endif %}</td>
             <td>{{ line.quantity }} {{ line.unit }}</td>
-            <td>{{ line.price }}{% if line.basis %}<div class="small">je {{ line.basis }} {{ line.unit }}</div>{% endif %}</td>
+            <td {% if line.previous_number %}class="table-warning" title="Zuletzt {{ line.previous|floatformat:'-8' }} {{ invoice.currency }} je {{ line.unit }} · Rechnung {{ line.previous_number }} vom {{ line.previous_date|date:'d.m.Y' }}"{% endif %}>
+              {{ line.price }}{% if line.basis %}<div class="small">je {{ line.basis }} {{ line.unit }}</div>{% endif %}
+              {% if line.previous_number %}
+                <details class="small"><summary>Netto je {{ line.unit }}: {{ line.effective|floatformat:"-8" }}</summary>
+                  Zuvor {{ line.previous|floatformat:"-8" }} {{ invoice.currency }} · {{ line.previous_number }} vom {{ line.previous_date|date:"d.m.Y" }}
+                </details>
+              {% endif %}
+            </td>
             <td>{% if line.tax %}{{ line.tax }} %{% endif %}</td>
             <td>{{ line.total }}</td>
           </tr>

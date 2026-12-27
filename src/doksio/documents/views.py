@@ -2292,9 +2292,8 @@ def document_einvoice(request, tenant_slug, document_id):
         raise PermissionDenied
     if not document.einvoice_data:
         raise Http404
-    return render(request, "documents/einvoice.html", {
-        "invoice": _invoice_for_viewer(document),
-    })
+    invoice = _invoice_for_viewer(document, request.user)
+    return render(request, "documents/einvoice.html", {"invoice": invoice})
 
 
 def document_pdf_search(
@@ -2732,7 +2731,7 @@ def document_detail(
             "preview_file": preview_file,
             "preview_kind": preview_kind,
             "xml_invoice": (
-                _invoice_for_viewer(document)
+                _invoice_for_viewer(document, request.user)
                 if document.einvoice_data.get("source") == "xml" else None
             ),
             "preview_initial_page": preview_initial_page,
@@ -3178,11 +3177,15 @@ def document_merge(
     )
 
 
-def _invoice_for_viewer(document: Document) -> dict:
+def _invoice_for_viewer(document: Document, user) -> dict:
+    from doksio.einvoices.catalog import highlight_changes
     data = document.einvoice_data
     if "lines" not in data:
         data = _read_original_invoice(document) or data
     invoice = data.copy()
+    if "lines" in data:
+        invoice["lines"] = list(data["lines"])
+        highlight_changes(document, user, document.tenant, invoice["lines"])
     date_text = data.get("invoice_date", "")
     for pattern in ("%Y%m%d", "%Y-%m-%d"):
         try:
@@ -4294,6 +4297,30 @@ def tenant_settings_maintenance(
                 )[:8]
             ),
             "maintenance_section": "scan_storage",
+            "active_settings_section": "maintenance",
+        },
+    )
+
+
+def tenant_settings_invoices(request, tenant_slug):
+    from doksio.einvoices.tasks import missing, schedule_batch
+
+    tenant = get_tenant_for_user(request.user, tenant_slug)
+    if tenant is None or not can_manage_document_spaces(request.user, tenant):
+        raise PermissionDenied
+    if request.method == "POST":
+        if schedule_batch(tenant.pk):
+            messages.success(request, "Nachverarbeitung angefordert.")
+        else:
+            messages.info(request, "Die Nachverarbeitung läuft bereits.")
+        return redirect("documents:settings_invoices", tenant_slug=tenant.slug)
+    return render(
+        request,
+        "documents/settings_maintenance_invoices.html",
+        {
+            "tenant": tenant,
+            "pending": missing(tenant.pk).count(),
+            "maintenance_section": "invoices",
             "active_settings_section": "maintenance",
         },
     )

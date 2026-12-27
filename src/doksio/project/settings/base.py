@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "doksio.workflows",
     "doksio.reports",
     "doksio.exports",
+    "doksio.einvoices",
     "doksio.helpcenter",
 ]
 
@@ -176,6 +177,14 @@ CELERY_RESULT_BACKEND = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60
 CELERY_BEAT_SCHEDULE = {
+    "invoice-backfill": {
+        "task": "doksio.einvoices.tasks.backfill_invoices",
+        "schedule": 600.0,
+    },
+    "invoice-statistics": {
+        "task": "doksio.einvoices.tasks.refresh_statistics",
+        "schedule": 3600.0,
+    },
     "dispatch-weekly-summaries": {
         "task": "doksio.accounts.tasks.dispatch_weekly_summaries",
         "schedule": crontab(hour=7, minute=0, day_of_week="monday"),

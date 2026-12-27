@@ -509,6 +509,33 @@ HELP_TOPICS = (
         ),
     ),
     HelpTopic(
+        slug="artikel",
+        title="Artikeldatenbank",
+        summary="Einkäufe suchen und frühere Nettopreise vergleichen.",
+        icon="list",
+        permission_code=TenantPermissions.ARTICLES_VIEW,
+        sections=(
+            HelpSection(
+                title="Einkaufshistorie öffnen",
+                text="Suche nach Artikelnummer oder Bezeichnung. Grenze die Liste zum Beispiel "
+                "nach Lieferant, Rechnungsdatum, Einheit oder Preis ein. Die Artikelnummer "
+                "öffnet die Einkäufe beim selben Lieferanten, die Rechnungsnummer den Beleg. "
+                "Du siehst nur Positionen aus Rechnungen, die du lesen darfst.",
+            ),
+            HelpSection(
+                title="Gelbe Preise lesen",
+                text="Im Reiter eRechnung markiert Gelb einen geänderten Nettopreis je Einheit. "
+                "Klappe den Hinweis für den früheren Preis, die Rechnung und das Datum auf. "
+                "Doksio teilt das Positionsnetto durch die Menge. Rabatte und Zuschläge "
+                "der Position zählen mit, Beträge für die gesamte Rechnung nicht. "
+                "Verglichen wird die letzte sichtbare Rechnung nach Rechnungsdatum mit "
+                "gleichem Lieferanten, Artikelnummer, Einheit und Währung. Bei mehreren "
+                "Positionen auf dem früheren Beleg zählt deren Gesamtbetrag geteilt durch "
+                "die Gesamtmenge. Ohne passende Vergleichsdaten bleibt das Feld unmarkiert.",
+            ),
+        ),
+    ),
+    HelpTopic(
         slug="administration",
         title="Administration",
         summary="Benutzer, Rollen, Dokumentenboxen und Importe konfigurieren.",
@@ -665,6 +692,14 @@ HELP_TOPICS = (
                 ),
             ),
             HelpSection(
+                title="Speicher für E-Rechnungen",
+                text="Im Status siehst du die zuletzt berechnete Größe der E-Rechnungsdatenbank "
+                "deines Mandanten. Der Indexanteil ist geschätzt. Die Dateien in der Ablage "
+                "zählen separat. Ältere E-Rechnungen werden automatisch nachgetragen. "
+                "Unter Einstellungen > Wartung > E-Rechnungen kannst du die Anzahl fehlender "
+                "Rechnungen prüfen und die Nachverarbeitung selbst anstoßen.",
+            ),
+            HelpSection(
                 title="Speicher von Scans optimieren",
                 text=(
                     "Die Scan-Optimierung unter Einstellungen > Wartung erkennt "
@@ -691,6 +726,9 @@ HELP_TOPICS = (
 TOPICS_BY_SLUG = {topic.slug: topic for topic in HELP_TOPICS}
 
 CONTEXT_TOPIC_SLUGS = {
+    ("", "articles"): "artikel",
+    ("documents", "settings_invoices"): "administration",
+    ("", "tenant_status"): "administration",
     ("documents", "dashboard"): "erste-schritte",
     ("documents", "tasks"): "aufgaben-workflows",
     ("documents", "supervisor_tasks"): "aufgaben-workflows",

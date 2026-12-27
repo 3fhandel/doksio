@@ -6,6 +6,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 
 from doksio.documents.policies import can_administer_tenant
+from doksio.einvoices.models import InvoiceStatistics
 from doksio.project.status import build_system_status
 from doksio.tenancy.services import get_tenant_for_user
 
@@ -41,6 +42,7 @@ def tenant_status(request: HttpRequest, tenant_slug: str) -> HttpResponse:
             "tenant": tenant,
             "status": build_system_status(tenant=tenant),
             "status_scope": "tenant",
+            "invoice_stats": InvoiceStatistics.objects.filter(tenant=tenant).first(),
             "can_manage_settings": True,
         },
     )

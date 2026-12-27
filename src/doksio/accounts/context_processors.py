@@ -48,6 +48,9 @@ def user_profile(request):
                 tenant,
             )
             context["can_view_audit"] = can_view_audit(request.user, tenant)
+            context["can_view_articles"] = has_tenant_permission(
+                request.user, tenant, TenantPermissions.ARTICLES_VIEW
+            )
             context["can_view_reports"] = can_view_reports(request.user, tenant)
             if not context["can_view_reports"]:
                 context["can_view_reports"] = (

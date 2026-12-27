@@ -45,6 +45,31 @@
         {% endfor %}
       </section>
 
+      {% if status_scope == "tenant" %}
+        <section class="app-card p-3 mb-4">
+          <div class="d-flex flex-wrap justify-content-between">
+            <h2 class="h6">E-Rechnungsdatenbank</h2>
+            {% if invoice_stats.metrics %}<small class="text-secondary">Stand {{ invoice_stats.updated|date:"d.m.Y H:i" }} Uhr</small>{% endif %}
+          </div>
+          {% if invoice_stats.metrics %}
+            {% with m=invoice_stats.metrics %}
+            <dl class="row row-cols-2 row-cols-lg-4 g-3 mb-2">
+              <div><dt>E-Rechnungen</dt><dd>{{ m.invoices }}</dd></div>
+              <div><dt>Positionen</dt><dd>{{ m.positions }}</dd></div>
+              <div><dt>Eindeutige Artikel</dt><dd>{{ m.articles }}</dd></div>
+              <div><dt>XML-Daten</dt><dd>{{ m.xml|filesizeformat }}</dd></div>
+              {% if m.total != None %}
+                <div><dt>Strukturierte Daten</dt><dd>{{ m.structured|filesizeformat }}</dd></div>
+                <div><dt>Indexanteil</dt><dd>{{ m.indexes|filesizeformat }}</dd></div>
+                <div><dt>Gesamt</dt><dd>{{ m.total|filesizeformat }}</dd></div>
+                <div><dt>Je Rechnung</dt><dd>{{ m.average|filesizeformat }}</dd></div>
+              {% endif %}
+            </dl>
+            <small class="text-secondary">Geschätzter Datenbankbedarf einschließlich gelöschter Belege, ohne Dateispeicher. Noch nicht erfasst: {{ m.pending }}.</small>
+            {% endwith %}
+          {% else %}<small>Die erste Berechnung steht noch aus.</small>{% endif %}
+        </section>
+      {% endif %}
       <section class="reports-kpi-grid mb-4" aria-label="Kennzahlen">
         <div class="reports-kpi reports-kpi-accent">
           <div class="metadata-label">Dokumente</div>

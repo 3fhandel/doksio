@@ -6,6 +6,11 @@
 
 ### Neuerungen
 
+- Die Artikeldatenbank zeigt mit entsprechender Berechtigung Positionen aus E-Rechnungen und die Einkaufshistorie je Lieferant und Artikel.
+- Geänderte Netto-Einkaufspreise sind in der eRechnung gelb markiert. Der Hinweis nennt den früheren Preis, die Rechnungsnummer und das Datum.
+- Im Mandantenstatus sehen Administratoren den geschätzten Speicherbedarf der E-Rechnungsdaten.
+- Unter Wartung können fehlende Artikeldaten aus älteren E-Rechnungen nachgetragen werden.
+
 - Im Dokumentenviewer zeigt der Reiter „eRechnung“ Absender, Empfänger, Artikelpositionen und Beträge. Bei ZUGFeRD kannst du zwischen PDF und eRechnung wechseln.
 - Beim Verknüpfen schlägt Doksio passende Belege anhand der Lieferscheinnummern aus der E-Rechnung vor.
 - XRechnungen als XML können per E-Mail importiert und in der Dokumentenansicht gelesen werden. Die Original-XML bleibt herunterladbar.

@@ -2887,6 +2887,9 @@ class CreateDocumentFromUpload:
                 **metadata_from_einvoice,
             }
         document.save(update_fields=update_fields)
+        from doksio.einvoices.catalog import index_invoice
+
+        index_invoice(document, extracted_invoice)
         ReconcileAutomaticMetadataRelations(
             document=document,
             actor=self.created_by,

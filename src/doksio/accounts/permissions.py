@@ -30,6 +30,7 @@ class TenantPermissions:
     SETTINGS_ROLES_MANAGE = "settings.roles.manage"
     AUDIT_VIEW = "audit.view"
     REPORTS_VIEW = "reports.view"
+    ARTICLES_VIEW = "articles.view"
     WORKFLOWS_USE = "workflows.use"
     WORKFLOWS_MANAGE = "workflows.manage"
 
@@ -154,6 +155,15 @@ PERMISSION_DEFINITIONS = [
         description="Controlling-Auswertungen zu Dokumenten und Workflows ansehen.",
     ),
     PermissionDefinition(
+        code=TenantPermissions.ARTICLES_VIEW,
+        label="Artikeldatenbank anzeigen",
+        category="Auswertungen",
+        sort_order=86,
+        description=(
+            "Artikel und frühere Einkaufspreise aus sichtbaren E-Rechnungen ansehen."
+        ),
+    ),
+    PermissionDefinition(
         code=TenantPermissions.WORKFLOWS_USE,
         label="Workflows nutzen",
         category="Workflows",
@@ -187,6 +197,7 @@ DEFAULT_ROLE_PERMISSIONS = {
         TenantPermissions.SETTINGS_ROLES_MANAGE,
         TenantPermissions.AUDIT_VIEW,
         TenantPermissions.REPORTS_VIEW,
+        TenantPermissions.ARTICLES_VIEW,
         TenantPermissions.WORKFLOWS_USE,
         TenantPermissions.WORKFLOWS_MANAGE,
     },

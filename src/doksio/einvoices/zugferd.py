@@ -20,6 +20,7 @@ class ExtractedEInvoice:
     source_filename: str
     raw_xml: str
     data: dict
+    xml_bytes: bytes = b""
 
 
 def extract_einvoice_from_file(
@@ -37,6 +38,7 @@ def extract_einvoice_from_file(
     return ExtractedEInvoice(
         source_filename=filename,
         raw_xml=_decode_xml(content),
+        xml_bytes=content,
         data={"source": "xml", "source_filename": filename, **data},
     )
 
@@ -66,6 +68,7 @@ def extract_einvoice_from_pdf(file_obj: BinaryIO) -> ExtractedEInvoice | None:
     return ExtractedEInvoice(
         source_filename=source_filename,
         raw_xml=raw_xml,
+        xml_bytes=xml_bytes,
         data={
             "source": "zugferd",
             "source_filename": source_filename,
@@ -292,6 +295,15 @@ def _parse_cross_industry_invoice(root: ElementTree.Element) -> dict:
     data = {
         "syntax": "CII",
         "seller_address": _address(root, "SellerTradeParty", cii=True),
+        "seller_tax_id": _text(
+            root,
+            "SupplyChainTradeTransaction",
+            "ApplicableHeaderTradeAgreement",
+            "SellerTradeParty",
+            "SpecifiedTaxRegistration",
+            "ID",
+        ),
+        "type_code": _text(root, "ExchangedDocument", "TypeCode"),
         "buyer_address": _address(root, "BuyerTradeParty", cii=True),
         "lines": _invoice_lines(root, cii=True),
         "delivery_references": _delivery_references(
@@ -374,6 +386,10 @@ def _parse_ubl_invoice(root: ElementTree.Element) -> dict:
     data = {
         "syntax": "UBL",
         "seller_address": _address(root, "AccountingSupplierParty", cii=False),
+        "seller_tax_id": _text(
+            root, "AccountingSupplierParty", "Party", "PartyTaxScheme", "CompanyID"
+        ),
+        "type_code": _text(root, "InvoiceTypeCode"),
         "buyer_address": _address(root, "AccountingCustomerParty", cii=False),
         "lines": _invoice_lines(root, cii=False),
         "delivery_references": _delivery_references(

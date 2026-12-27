@@ -297,6 +297,11 @@ urlpatterns = [
         name="settings_smtp",
     ),
     path(
+        "t/<slug:tenant_slug>/settings/maintenance/invoices/",
+        views.tenant_settings_invoices,
+        name="settings_invoices",
+    ),
+    path(
         "t/<slug:tenant_slug>/settings/maintenance/",
         views.tenant_settings_maintenance,
         name="settings_maintenance",

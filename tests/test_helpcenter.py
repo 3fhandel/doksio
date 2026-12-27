@@ -81,6 +81,7 @@ def test_help_overview_shows_user_topics_and_hides_restricted_topics(client):
     assert "Wöchentliche Zusammenfassung" in content
     assert "standardmäßig aktive Wochenübersicht" in content
     assert 'id="administration"' not in content
+    assert 'id="artikel"' not in content
     assert 'id="stapelimport"' not in content
     assert (
         'class="app-sidebar-link active" '
@@ -111,6 +112,10 @@ def test_help_overview_shows_administration_to_tenant_admin(client):
     content = response.content.decode()
     assert response.status_code == 200
     assert 'id="administration"' in content
+    assert 'id="artikel"' in content
+    assert "Speicher für E-Rechnungen" in content
+    response = client.get(reverse("articles", args=[tenant.slug]))
+    assert response.context["contextual_help_topic"].slug == "artikel"
     assert 'id="stapelimport"' in content
     assert "Workflow-Supervisor" in content
     assert "Workflow-Schritte mit Bedingungen" in content

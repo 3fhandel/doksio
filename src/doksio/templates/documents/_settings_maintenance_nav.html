@@ -1,4 +1,8 @@
 <div class="list-group">
+  <a class="list-group-item list-group-item-action {% if maintenance_section == 'invoices' %}active{% endif %}" href="{% url 'documents:settings_invoices' tenant.slug %}">
+    <div class="fw-semibold">E-Rechnungen</div>
+    <div class="small">Artikeldaten nachtragen</div>
+  </a>
   <a
     class="list-group-item list-group-item-action {% if maintenance_section == 'scan_storage' %}active{% endif %}"
     href="{% url 'documents:settings_maintenance' tenant.slug %}"
