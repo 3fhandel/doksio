@@ -136,11 +136,18 @@ def parse_invoice_xml(raw_xml: str | bytes) -> dict:
     root_name = _local_name(root.tag)
     if root_name == "CrossIndustryInvoice":
         data = _parse_cross_industry_invoice(root)
-    elif root_name == "Invoice":
+    elif root_name in ("Invoice", "CreditNote"):
         data = _parse_ubl_invoice(root)
     else:
         return {}
+    cii = root_name == "CrossIndustryInvoice"
+    data.update(_viewer_details(root, cii=cii))
     refs = dict.fromkeys(data["delivery_references"])
+    if cii:
+        for number in _delivery_references(
+            root, "DeliveryNoteReferencedDocument", "IssuerAssignedID"
+        ):
+            refs[number] = None
     for line in data["lines"]:
         if delivery := line.get("delivery"):
             refs[delivery["number"]] = None
@@ -199,6 +206,7 @@ def _extract_plain_xml(content: bytes) -> tuple[str, bytes] | None:
         b"</rsm:CrossIndustryInvoice>",
         b"</CrossIndustryInvoice>",
         b"</Invoice>",
+        b"</CreditNote>",
     ]
     end_positions = []
     for candidate in candidates:
@@ -235,6 +243,8 @@ def _address(root: ElementTree.Element, party: str, *, cii: bool) -> str:
     if node is None:
         return ""
     address = _find_descendant(node, "PostalTradeAddress" if cii else "PostalAddress")
+    if not cii and address is None:
+        address = _find_child(node, "Address")
     if address is None:
         return ""
     if cii:
@@ -277,7 +287,7 @@ def _adjustments(parent, *, cii):
         )
 
 
-def _header_discounts(root, *, cii):
+def _header_adjustments(root, *, cii, charges=False):
     parent = root
     if cii:
         for tag in ("SupplyChainTradeTransaction", "ApplicableHeaderTradeSettlement"):
@@ -286,7 +296,7 @@ def _header_discounts(root, *, cii):
                 return []
     discounts = []
     for adjustment, node in _adjustments(parent, cii=cii):
-        if adjustment["charge"] not in ("false", "0"):
+        if adjustment["charge"] not in (("true", "1") if charges else ("false", "0")):
             continue
         tax = "CategoryTradeTax" if cii else "TaxCategory"
         discounts.append(
@@ -297,6 +307,212 @@ def _header_discounts(root, *, cii):
             }
         )
     return discounts
+
+
+def _values(root, path):
+    nodes = root.findall("./" + "/".join("{*}" + tag for tag in path.split("/")))
+    return list(
+        dict.fromkeys(n.text.strip() for n in nodes if n.text and n.text.strip())
+    )
+
+
+def _period(parent, cii):
+    if cii:
+        start = _text(
+            parent, "BillingSpecifiedPeriod", "StartDateTime", "DateTimeString"
+        )
+        end = _text(parent, "BillingSpecifiedPeriod", "EndDateTime", "DateTimeString")
+    else:
+        start = _text(parent, "InvoicePeriod", "StartDate")
+        end = _text(parent, "InvoicePeriod", "EndDate")
+    return _compact({"start": start, "end": end})
+
+
+def _viewer_details(root, *, cii):
+    settlement = (
+        root.find("./{*}SupplyChainTradeTransaction/{*}ApplicableHeaderTradeSettlement")
+        if cii
+        else root
+    )
+    if settlement is None:
+        settlement = ElementTree.Element("empty")
+    prefix = (
+        "SupplyChainTradeTransaction/ApplicableHeaderTradeAgreement/" if cii else ""
+    )
+    delivery = root.find(
+        "./{*}SupplyChainTradeTransaction/{*}ApplicableHeaderTradeDelivery"
+        if cii
+        else "./{*}Delivery"
+    )
+    shipping = {}
+    if delivery is not None:
+        if cii:
+            shipping = {
+                "date": _text(
+                    delivery,
+                    "ActualDeliverySupplyChainEvent",
+                    "OccurrenceDateTime",
+                    "DateTimeString",
+                ),
+                "name": _text(delivery, "ShipToTradeParty", "Name"),
+                "address": _address(delivery, "ShipToTradeParty", cii=True),
+            }
+        else:
+            shipping = {
+                "date": _text(delivery, "ActualDeliveryDate"),
+                "name": _text(delivery, "DeliveryParty", "PartyName", "Name"),
+                "address": _address(delivery, "DeliveryLocation", cii=False),
+            }
+    terms = []
+    for node in settlement.findall(
+        "./{*}SpecifiedTradePaymentTerms" if cii else "./{*}PaymentTerms"
+    ):
+        term = _compact(
+            {
+                "description": _text(node, "Description" if cii else "Note"),
+                "due": _text(node, "DueDateDateTime", "DateTimeString")
+                if cii
+                else _text(node, "PaymentDueDate"),
+                "discount": _text(
+                    node, "ApplicableTradePaymentDiscountTerms", "CalculationPercent"
+                )
+                if cii
+                else _text(node, "SettlementDiscountPercent"),
+                "discount_date": ""
+                if cii
+                else _text(node, "SettlementPeriod", "EndDate"),
+                "discount_days": _text(
+                    node, "ApplicableTradePaymentDiscountTerms", "BasisPeriodMeasure"
+                )
+                if node.find(
+                    "./{*}ApplicableTradePaymentDiscountTerms/{*}BasisPeriodMeasure[@unitCode='DAY']"
+                )
+                is not None
+                else "",
+            }
+        )
+        if term:
+            terms.append(term)
+    if not cii and (due := _text(root, "DueDate")):
+        terms.insert(0, {"due": due})
+    return {
+        "charges": _header_adjustments(root, cii=cii, charges=True),
+        "charge_total": _text(
+            settlement,
+            "SpecifiedTradeSettlementHeaderMonetarySummation",
+            "ChargeTotalAmount",
+        )
+        if cii
+        else _text(root, "LegalMonetaryTotal", "ChargeTotalAmount"),
+        "shipping": _compact(shipping),
+        "period": _period(settlement, cii),
+        "orders": _values(
+            root,
+            prefix + "BuyerOrderReferencedDocument/IssuerAssignedID"
+            if cii
+            else "OrderReference/ID",
+        ),
+        "sales_orders": _values(
+            root,
+            prefix + "SellerOrderReferencedDocument/IssuerAssignedID"
+            if cii
+            else "OrderReference/SalesOrderID",
+        ),
+        "original_numbers": _values(
+            settlement,
+            "InvoiceReferencedDocument/IssuerAssignedID"
+            if cii
+            else "BillingReference/InvoiceDocumentReference/ID",
+        ),
+        "payment_terms": terms,
+        "payment_codes": _values(
+            settlement,
+            "SpecifiedTradeSettlementPaymentMeans/TypeCode"
+            if cii
+            else "PaymentMeans/PaymentMeansCode",
+        ),
+        "payment_references": _values(
+            settlement, "PaymentReference" if cii else "PaymentMeans/PaymentID"
+        ),
+        "mandates": _values(
+            settlement,
+            "SpecifiedTradePaymentTerms/DirectDebitMandateID"
+            if cii
+            else "PaymentMeans/PaymentMandate/ID",
+        ),
+    }
+
+
+def _line_details(line, *, cii):
+    product = "SpecifiedTradeProduct" if cii else "Item"
+    ids = line.findall(
+        "./{*}SpecifiedTradeProduct/{*}GlobalID"
+        if cii
+        else "./{*}Item/{*}StandardItemIdentification/{*}ID"
+    )
+    settlement = _find_child(line, "SpecifiedLineTradeSettlement") if cii else line
+    details = {
+        "delivery_date": _text(
+            line,
+            "SpecifiedLineTradeDelivery",
+            "ActualDeliverySupplyChainEvent",
+            "OccurrenceDateTime",
+            "DateTimeString",
+        )
+        if cii
+        else _text(line, "Delivery", "ActualDeliveryDate"),
+        "sales_order": _text(
+            line,
+            "SpecifiedLineTradeAgreement",
+            "SellerOrderReferencedDocument",
+            "IssuerAssignedID",
+        )
+        if cii
+        else "",
+        "gtin": next(
+            (n.text.strip() for n in ids if n.get("schemeID") == "0160" and n.text), ""
+        ),
+        "buyer_article": _text(line, product, "BuyerAssignedID")
+        if cii
+        else _text(line, product, "BuyersItemIdentification", "ID"),
+        "notes": _values(
+            line,
+            "AssociatedDocumentLineDocument/IncludedNote/Content" if cii else "Note",
+        ),
+        "period": _period(settlement, cii) if settlement is not None else {},
+        "order": _text(
+            line,
+            "SpecifiedLineTradeAgreement",
+            "BuyerOrderReferencedDocument",
+            "IssuerAssignedID",
+        )
+        if cii
+        else _text(line, "OrderLineReference", "OrderReference", "ID"),
+    }
+    if cii:
+        price = line.find(
+            "./{*}SpecifiedLineTradeAgreement/{*}GrossPriceProductTradePrice"
+        )
+        if price is not None:
+            details["list_price"] = _text(price, "ChargeAmount")
+            details["price_adjustments"] = [
+                {
+                    "charge": _text(node, "ChargeIndicator", "Indicator"),
+                    "amount": _text(node, "ActualAmount"),
+                    "reason": _text(node, "Reason"),
+                }
+                for node in price.findall("./{*}AppliedTradeAllowanceCharge")
+            ]
+    else:
+        price = _find_child(line, "Price")
+        details["price_adjustments"] = [
+            adj for adj, _ in _adjustments(price, cii=False)
+        ]
+        if price is not None:
+            details["list_price"] = _text(price, "AllowanceCharge", "BaseAmount")
+    if not details.get("price_adjustments"):
+        details.pop("list_price", None)
+    return {key: value for key, value in details.items() if value}
 
 
 def _line_delivery(line, *, cii):
@@ -311,11 +527,17 @@ def _line_delivery(line, *, cii):
                 }
         return None
 
-    for tag in ("DespatchAdviceReferencedDocument", "AdditionalReferencedDocument"):
+    for tag in (
+        "DeliveryNoteReferencedDocument",
+        "DespatchAdviceReferencedDocument",
+        "AdditionalReferencedDocument",
+    ):
         for ref in _iter_descendants(line, tag):
             number = _text(ref, "IssuerAssignedID")
             position = _text(ref, "LineID")
-            stamp = _text(ref, "FormattedIssueDateTime", "DateTimeString")
+            stamp = _text(ref, "FormattedIssueDateTime", "DateTimeString") or _text(
+                ref, "IssueDateTime", "DateTimeString"
+            )
             try:
                 issued = date.fromisoformat(stamp).isoformat()
             except ValueError:
@@ -339,7 +561,12 @@ def _line_delivery(line, *, cii):
 
 def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
     lines = []
-    tag = "IncludedSupplyChainTradeLineItem" if cii else "InvoiceLine"
+    credit = _local_name(root.tag) == "CreditNote"
+    tag = (
+        "IncludedSupplyChainTradeLineItem"
+        if cii
+        else ("CreditNoteLine" if credit else "InvoiceLine")
+    )
     for line in _iter_descendants(root, tag):
         if cii:
             product = "SpecifiedTradeProduct"
@@ -371,7 +598,9 @@ def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
                 ),
             }
         else:
-            quantity = _find_child(line, "InvoicedQuantity")
+            quantity = _find_child(
+                line, "CreditedQuantity" if credit else "InvoicedQuantity"
+            )
             row = {
                 "position": _text(line, "ID"),
                 "article": _text(line, "Item", "SellersItemIdentification", "ID"),
@@ -383,6 +612,7 @@ def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
                 "tax": _text(line, "Item", "ClassifiedTaxCategory", "Percent"),
                 "total": _text(line, "LineExtensionAmount"),
             }
+        row.update(_line_details(line, cii=cii))
         if delivery := _line_delivery(line, cii=cii):
             row["delivery"] = delivery
         parent = _find_child(line, settlement) if cii else line
@@ -411,7 +641,7 @@ def _parse_cross_industry_invoice(root: ElementTree.Element) -> dict:
         "type_code": _text(root, "ExchangedDocument", "TypeCode"),
         "buyer_address": _address(root, "BuyerTradeParty", cii=True),
         "lines": _invoice_lines(root, cii=True),
-        "discounts": _header_discounts(root, cii=True),
+        "discounts": _header_adjustments(root, cii=True),
         "delivery_references": _delivery_references(
             root, "DespatchAdviceReferencedDocument", "IssuerAssignedID"
         ),
@@ -495,10 +725,12 @@ def _parse_ubl_invoice(root: ElementTree.Element) -> dict:
         "seller_tax_id": _text(
             root, "AccountingSupplierParty", "Party", "PartyTaxScheme", "CompanyID"
         ),
-        "type_code": _text(root, "InvoiceTypeCode"),
+        "type_code": (_text(root, "CreditNoteTypeCode") or "381")
+        if _local_name(root.tag) == "CreditNote"
+        else _text(root, "InvoiceTypeCode"),
         "buyer_address": _address(root, "AccountingCustomerParty", cii=False),
         "lines": _invoice_lines(root, cii=False),
-        "discounts": _header_discounts(root, cii=False),
+        "discounts": _header_adjustments(root, cii=False),
         "delivery_references": _delivery_references(
             root, "DespatchDocumentReference", "ID"
         ),

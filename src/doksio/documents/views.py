@@ -3215,16 +3215,23 @@ def _invoice_for_viewer(document: Document, user) -> dict:
     from doksio.einvoices.catalog import highlight_changes
     from doksio.einvoices.presentation import present_invoice
     from doksio.einvoices.models import Invoice, Position
+
     data = document.einvoice_data
-    if not Invoice.objects.filter(document=document).exists():
+    indexed = (
+        Invoice.objects.filter(document=document).only("pk", "supplier_key").first()
+    )
+    if not indexed:
         data = _read_original_invoice(document, index_missing=True) or data
-    elif "lines" not in data or "discounts" not in data:
+        if data.get("original_numbers"):
+            indexed = (
+                Invoice.objects.filter(document=document).only("supplier_key").first()
+            )
+    elif "lines" not in data or "discounts" not in data or "charges" not in data:
         from doksio.einvoices.zugferd import parse_invoice_xml
 
-        xml = Invoice.objects.values_list("xml", flat=True).get(document=document)
-        parsed = parse_invoice_xml(bytes(xml))
-        if parsed.get("lines") or "lines" not in data:
-            data = parsed or data
+        parsed = parse_invoice_xml(bytes(indexed.xml))
+        if not data.get("lines") or len(parsed.get("lines", [])) == len(data["lines"]):
+            data = {**data, **parsed}
     invoice = data.copy()
     if "lines" in data:
         invoice["lines"] = [dict(row) for row in data["lines"]]
@@ -3264,6 +3271,28 @@ def _invoice_for_viewer(document: Document, user) -> dict:
                 amounts["gross_amount"] = format(gross, ".2f")
         invoice["tax_breakdown"].append(amounts)
     invoice["tenant_slug"] = document.tenant.slug
+    if (
+        indexed
+        and data.get("original_numbers")
+        and (data.get("seller_tax_id") or data.get("seller_name"))
+    ):
+        candidates = filter_documents_for_user(
+            Document.objects.filter(
+                tenant=document.tenant,
+                status=Document.Status.ACTIVE,
+                invoice__supplier_key=indexed.supplier_key,
+                invoice__number__in=data["original_numbers"],
+            ).exclude(pk=document.pk),
+            user,
+            document.tenant,
+        )
+        originals = {}
+        for ref, pk in candidates.values_list("invoice__number", "pk").distinct():
+            originals[ref] = pk if ref not in originals else None
+        invoice["originals"] = [
+            {"number": ref, "pk": originals.get(ref)}
+            for ref in data["original_numbers"]
+        ]
     invoice = present_invoice(invoice, document.tenant)
     if document.status == Document.Status.ACTIVE:
         _prepare_delivery_links(invoice, document, user)
@@ -3278,7 +3307,8 @@ def _prepare_delivery_links(invoice, document, user):
     headers = [{"number": number} for number in invoice.get("delivery_references", [])]
     invoice["delivery_links"] = headers
     headings = [
-        row["delivery_heading"] for row in invoice.get("lines", [])
+        row["delivery_heading"]
+        for row in invoice.get("lines", [])
         if row.get("delivery_heading", {}).get("number")
     ]
     links = headers + headings
@@ -3289,11 +3319,17 @@ def _prepare_delivery_links(invoice, document, user):
     related = Document.objects.filter(
         Q(pk__in=relations.filter(first_document=document).values("second_document"))
         | Q(pk__in=relations.filter(second_document=document).values("first_document")),
-        tenant=document.tenant, status=Document.Status.ACTIVE,
+        tenant=document.tenant,
+        status=Document.Status.ACTIVE,
     )
     visible = filter_documents_for_user(related, user, document.tenant)
     patterns = {
-        link["number"]: re.compile(_delivery_pattern(link["number"]), re.I)
+        link["number"]: re.compile(
+            "|".join(
+                _delivery_pattern(n) for n in [link["number"], *link.get("aliases", [])]
+            ),
+            re.I,
+        )
         for link in links
     }
     matches = {}

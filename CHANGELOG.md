@@ -6,6 +6,9 @@
 
 ### Neuerungen
 
+- Die eRechnung zeigt Belegart, Bestell- und Lieferdaten, Rechnungszuschläge und Zahlungsbedingungen. Eindeutig zugeordnete Ursprungsrechnungen lassen sich direkt öffnen.
+- Unter „Details“ und „Preisdetails“ siehst du je nach Artikel GTIN, Hinweise, Leistungszeitraum, Preisbasis, Rabatte und Zuschläge. Doksio weist auf ungültige GTIN-Formate und Prüfziffern hin.
+
 - In E-Rechnungen öffnen grüne Lieferscheinnummern mit Haken die Vorschau des verknüpften Belegs. Blaue Nummern starten die Verknüpfungssuche.
 - Mit „Dokument öffnen“ gelangst du aus der Schnellvorschau direkt zum Beleg in einem neuen Tab.
 
@@ -14,6 +17,8 @@
 - Unter Einstellungen > eRechnungen kannst du zwischen deutschen Einheitenkürzeln, Langformen und Originalcodes wählen. Die Artikelsuche versteht alle drei Schreibweisen.
 
 ### Änderungen
+
+- Doksio erkennt weitere strukturierte Lieferscheinnummern, auch in bereits vorhandenen E-Rechnungen.
 
 - Wenn du aus der eRechnung einen Lieferschein verknüpfst, kehrst du danach zur gleichen Stelle in der Rechnung zurück.
 

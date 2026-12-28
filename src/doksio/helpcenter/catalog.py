@@ -212,6 +212,21 @@ HELP_TOPICS = (
                 ),
             ),
             HelpSection(
+                title="E-Rechnung prüfen",
+                text=(
+                    "Oben siehst du die Belegart sowie die übermittelten Bestell- und "
+                    "Lieferdaten. Bei einer Gutschrift kannst du die Ursprungsrechnung "
+                    "öffnen, wenn sie eindeutig zugeordnet ist und du sie sehen darfst. "
+                    "Klappe unter dem Artikel „Details“ oder „Preisdetails“ auf, um "
+                    "GTIN, Hinweise, Leistungszeitraum, Preisbasis und Preisnachlässe "
+                    "zu prüfen. Doksio weist auf ungültige GTIN-Formate und Prüfziffern hin. "
+                    "Der Einzelpreis in der Tabelle bleibt der effektive Nettopreis. "
+                    "Rechnungszuschläge stehen vor der Steuertabelle und werden nicht "
+                    "auf die Artikel verteilt. Unter den Summen findest du Zahlungsart, "
+                    "Fälligkeit, Skonto und Zahlungsreferenzen, soweit der Aussteller sie angibt."
+                ),
+            ),
+            HelpSection(
                 title="Dokumente verknüpfen",
                 text=(
                     "Lieferscheinnummern für die gesamte E-Rechnung stehen im Rechnungskopf. "

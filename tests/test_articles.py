@@ -371,7 +371,9 @@ def test_discounted_viewer(client, setup_catalog):
     current.save()
     url = reverse("documents:einvoice", args=[tenant.slug, current.pk])
     html = client.get(url).content.decode()
-    assert "8.88" in html and "0.3703" not in html and "0.0417" not in html
+    details, prices = html.split("</details>", 1)
+    assert "0.3703 EUR je 0.0417" in details
+    assert "8.88" in prices and "0.3703" not in prices and "0.0417" not in prices
     assert (
         "invoice-unmatched"
         in client.get(
@@ -570,13 +572,20 @@ def test_only_structured_header_delivery(setup_catalog, client, number):
 def test_link_invoice_returns_to_position(setup_catalog, client, position, fragment):
     tenant, _, buy = setup_catalog
     invoice = buy(1, [(1, 2)])
-    delivery = Document.objects.create(tenant=tenant, space=invoice.space, title="LS-42")
-    url = reverse("documents:detail", args=[tenant.slug, invoice.pk]) + "?nav_position=3"
-    response = client.post(url, {
-        "action": "add_relation",
-        "target_document_id": delivery.pk,
-        "invoice_scroll": position,
-    })
+    delivery = Document.objects.create(
+        tenant=tenant, space=invoice.space, title="LS-42"
+    )
+    url = (
+        reverse("documents:detail", args=[tenant.slug, invoice.pk]) + "?nav_position=3"
+    )
+    response = client.post(
+        url,
+        {
+            "action": "add_relation",
+            "target_document_id": delivery.pk,
+            "invoice_scroll": position,
+        },
+    )
     assert response.status_code == 302
     assert response.url == url + fragment
 
@@ -594,26 +603,144 @@ def test_linked_delivery_preview_requires_unique_match(setup_catalog, client):
         tenant=tenant, document=related, title="Scan", ocr_text="Nummer: ls-42."
     )
     pdf = DocumentFile.objects.create(
-        tenant=tenant, document=related, original_filename="scan.pdf",
-        storage_key="test/scan.pdf", content_type="application/pdf",
-        version=1, byte_size=10, sha256="a" * 64,
+        tenant=tenant,
+        document=related,
+        original_filename="scan.pdf",
+        storage_key="test/scan.pdf",
+        content_type="application/pdf",
+        version=1,
+        byte_size=10,
+        sha256="a" * 64,
     )
     assert 'data-delivery-search="LS-42"' in client.get(url).content.decode()
-    DocumentRelation.objects.create(tenant=tenant, first_document=doc, second_document=related)
+    DocumentRelation.objects.create(
+        tenant=tenant, first_document=doc, second_document=related
+    )
     html = client.get(url).content.decode()
     assert 'data-delivery-search="LS-4"' in html
     assert 'data-delivery-search="LS-42"' not in html
-    assert 'Verknüpft: </span>LS-42' in html
+    assert "Verknüpft: </span>LS-42" in html
     detail = reverse("documents:detail", args=[tenant.slug, related.pk])
     assert f'data-preview-document-url="{detail}"' in html
     assert "data-document-quick-preview" in html
     assert reverse("documents:download", args=[tenant.slug, pdf.pk]) in html
     other = Document.objects.create(tenant=tenant, space=doc.space, title="LS-42")
-    DocumentRelation.objects.create(tenant=tenant, first_document=doc, second_document=other)
+    DocumentRelation.objects.create(
+        tenant=tenant, first_document=doc, second_document=other
+    )
     assert 'data-delivery-search="LS-42"' in client.get(url).content.decode()
     other.status = Document.Status.DELETED
     other.save()
     assert "data-document-quick-preview" in client.get(url).content.decode()
+
+
+def test_extended_delivery_backfill_and_details(setup_catalog, client):
+    tenant, _, buy = setup_catalog
+    doc = buy(1, [(2, 10)])
+    doc.invoice.xml = b"""<CrossIndustryInvoice>
+      <ExchangedDocument><ID>R-1</ID><TypeCode>84</TypeCode></ExchangedDocument>
+      <SupplyChainTradeTransaction>
+        <IncludedSupplyChainTradeLineItem>
+          <AssociatedDocumentLineDocument>
+            <IncludedNote><Content>Hinweis A</Content></IncludedNote>
+          </AssociatedDocumentLineDocument>
+          <SpecifiedTradeProduct>
+            <Name>Produkt</Name><GlobalID schemeID="0160">12345670</GlobalID>
+          </SpecifiedTradeProduct>
+          <SpecifiedLineTradeAgreement>
+            <GrossPriceProductTradePrice><ChargeAmount>6</ChargeAmount>
+              <AppliedTradeAllowanceCharge><ChargeIndicator><Indicator>false</Indicator></ChargeIndicator>
+                <ActualAmount>1</ActualAmount></AppliedTradeAllowanceCharge>
+            </GrossPriceProductTradePrice>
+            <NetPriceProductTradePrice><ChargeAmount>5</ChargeAmount></NetPriceProductTradePrice>
+          </SpecifiedLineTradeAgreement>
+          <SpecifiedLineTradeDelivery><BilledQuantity unitCode="H87">2</BilledQuantity>
+            <DeliveryNoteReferencedDocument><IssuerAssignedID>000123</IssuerAssignedID>
+              <FormattedIssueDateTime><DateTimeString>20261004</DateTimeString></FormattedIssueDateTime>
+            </DeliveryNoteReferencedDocument>
+          </SpecifiedLineTradeDelivery>
+          <SpecifiedLineTradeSettlement>
+            <SpecifiedTradeSettlementLineMonetarySummation><LineTotalAmount>10</LineTotalAmount></SpecifiedTradeSettlementLineMonetarySummation>
+          </SpecifiedLineTradeSettlement>
+        </IncludedSupplyChainTradeLineItem>
+        <ApplicableHeaderTradeAgreement><BuyerOrderReferencedDocument><IssuerAssignedID>B-42</IssuerAssignedID></BuyerOrderReferencedDocument></ApplicableHeaderTradeAgreement>
+        <ApplicableHeaderTradeDelivery>
+          <DeliveryNoteReferencedDocument><IssuerAssignedID>123</IssuerAssignedID></DeliveryNoteReferencedDocument>
+          <ShipToTradeParty><Name>Lager West</Name></ShipToTradeParty>
+        </ApplicableHeaderTradeDelivery>
+        <ApplicableHeaderTradeSettlement>
+          <InvoiceCurrencyCode>EUR</InvoiceCurrencyCode>
+          <SpecifiedTradeSettlementPaymentMeans><TypeCode>59</TypeCode></SpecifiedTradeSettlementPaymentMeans>
+          <SpecifiedTradePaymentTerms><Description>3 % Skonto</Description>
+            <DueDateDateTime><DateTimeString>20261031</DateTimeString></DueDateDateTime>
+          </SpecifiedTradePaymentTerms>
+          <SpecifiedTradeAllowanceCharge><ChargeIndicator><Indicator>true</Indicator></ChargeIndicator>
+            <ActualAmount>4.50</ActualAmount><Reason>Versand</Reason>
+          </SpecifiedTradeAllowanceCharge>
+        </ApplicableHeaderTradeSettlement>
+      </SupplyChainTradeTransaction></CrossIndustryInvoice>"""
+    doc.invoice.save()
+    doc.invoice.position_set.update(review_symbol="question")
+    migration = import_module("doksio.einvoices.migrations.0009_viewer_details")
+    for _ in range(2):
+        migration.backfill(apps, SimpleNamespace(connection=connection))
+    doc.refresh_from_db()
+    assert set(doc.einvoice_data["delivery_references"]) == {"000123", "123"}
+    assert doc.einvoice_data["discounts"] == []
+    assert doc.invoice.position_set.get().price == Decimal("5")
+    html = client.get(
+        reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+    ).content.decode()
+    for value in (
+        "Belastungsanzeige",
+        "B-42",
+        "Lager West",
+        "GTIN: 12345670",
+        "Preisrabatt",
+        "Hinweis A",
+        "SEPA-Lastschrift",
+        "31.10.2026",
+        "3 % Skonto",
+        "Versand",
+        "+4.50 EUR",
+        'data-symbol="question"',
+        'data-delivery-search="000123"',
+        "Lieferdatum 04.10.2026",
+    ):
+        assert value in html
+    assert 'data-delivery-search="123"' not in html
+
+
+def test_ubl_credit_reference_only_links_unique_visible_original(setup_catalog, client):
+    tenant, _, buy = setup_catalog
+    original = buy(1, [(1, 10)])
+    doc = buy(2, [(1, 10)], type_code="381")
+    parsed = parse_invoice_xml("""<CreditNote>
+      <ID>G-2</ID><DocumentCurrencyCode>EUR</DocumentCurrencyCode>
+      <BillingReference><InvoiceDocumentReference><ID>R-1</ID></InvoiceDocumentReference></BillingReference>
+      <CreditNoteLine><CreditedQuantity unitCode="H87">1</CreditedQuantity>
+        <InvoicePeriod><StartDate>2026-03-01</StartDate><EndDate>2026-03-04</EndDate></InvoicePeriod>
+        <LineExtensionAmount>10</LineExtensionAmount><Item><Name>Saft</Name>
+          <StandardItemIdentification>
+            <ID schemeID="0160">1234</ID>
+          </StandardItemIdentification>
+        </Item>
+      </CreditNoteLine><LegalMonetaryTotal><PayableAmount>10</PayableAmount></LegalMonetaryTotal>
+    </CreditNote>""")
+    assert parsed["lines"][0]["quantity"] == "1"
+    doc.einvoice_data.update(parsed)
+    doc.save()
+    url = reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+    target = reverse("documents:detail", args=[tenant.slug, original.pk])
+    html = client.get(url).content.decode()
+    assert "Gutschriftsbetrag" in html and "01.03.2026 bis 04.03.2026" in html
+    assert "Format oder Prüfziffer ungültig" in html
+    assert f'href="{target}"' in html
+    duplicate = buy(1, [(1, 10)])
+    assert f'href="{target}"' not in client.get(url).content.decode()
+    duplicate.status = Document.Status.DELETED
+    duplicate.save()
+    assert f'href="{target}"' in client.get(url).content.decode()
 
 
 def test_ubl_delivery_line():

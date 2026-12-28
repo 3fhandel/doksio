@@ -59,6 +59,8 @@ def test_help_overview_shows_user_topics_and_hides_restricted_topics(client):
     assert "Nummern im Freitext und Auftragsnummern" in content
     assert "Verknüpfungssuche mit dieser Nummer" in content
     assert "Grüne Nummern mit Haken" in content
+    assert "Preisdetails" in content
+    assert "Rechnungszuschläge" in content
     assert "im Reiter „eRechnung“ an derselben Stelle" in content
     assert "Bilder werden dabei als einzelne Seiten" in content
     assert "standardmäßig stehen die neuesten oben" in content

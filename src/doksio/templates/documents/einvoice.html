@@ -1,14 +1,30 @@
 <article class="invoice-sheet">
   <header class="d-flex flex-wrap justify-content-between gap-2 border-bottom pb-3">
-    <h2 class="h5 mb-0">Rechnung</h2>
+    <h2 class="h5 mb-0{% if invoice.is_credit %} invoice-credit{% endif %}">{{ invoice.kind }}</h2>
     <div class="text-end">
-      Rechnungsnummer <strong>{{ invoice.invoice_number }}</strong><br>
-      Rechnungsdatum <strong>{{ invoice.invoice_date }}</strong>
+      {% if invoice.kind == "Rechnung" %}Rechnungsnummer{% else %}Belegnummer{% endif %} <strong>{{ invoice.invoice_number }}</strong><br>
+      {% if invoice.kind == "Rechnung" %}Rechnungsdatum{% else %}Belegdatum{% endif %} <strong>{{ invoice.invoice_date }}</strong>
     </div>
   </header>
   <div class="row g-3 my-2">
     <div class="col-sm-6"><small>Empfänger</small><br><strong>{{ invoice.buyer_name|default:"–" }}</strong><div>{{ invoice.buyer_address|linebreaksbr }}</div></div>
     <div class="col-sm-6 text-sm-end"><small>Rechnungssteller</small><br><strong>{{ invoice.seller_name|default:"–" }}</strong><div>{{ invoice.seller_address|linebreaksbr }}</div></div>
+  </div>
+  <div class="invoice-facts small">
+    {% if invoice.original_numbers %}
+      <div><strong>Ursprungsrechnung</strong>
+        {% for ref in invoice.originals %}
+          {% if ref.pk %}<a href="{% url 'documents:detail' invoice.tenant_slug ref.pk %}" target="_blank" rel="noopener">{{ ref.number }}</a>{% else %}{{ ref.number }}{% endif %}{% if not forloop.last %}, {% endif %}
+        {% empty %}{{ invoice.original_numbers|join:", " }}{% endfor %}
+      </div>
+    {% endif %}
+    {% if invoice.orders %}<div><strong>Bestellung</strong> {{ invoice.orders|join:", " }}</div>{% endif %}
+    {% if invoice.sales_orders %}<div><strong>Auftrag</strong> {{ invoice.sales_orders|join:", " }}</div>{% endif %}
+    {% if invoice.shipping.date %}<div><strong>Lieferdatum</strong> {{ invoice.shipping.date }}</div>{% endif %}
+    {% if invoice.period_label %}<div><strong>Leistungszeitraum</strong> {{ invoice.period_label }}</div>{% endif %}
+    {% if invoice.shipping.name or invoice.shipping.address %}
+      <div><strong>Lieferung an</strong> {{ invoice.shipping.name }} {{ invoice.shipping.address }}</div>
+    {% endif %}
   </div>
   {% if invoice.delivery_links %}
     <p>Lieferscheine {% for link in invoice.delivery_links %}{% include "documents/delivery_link.html" %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
@@ -41,7 +57,32 @@
           {% endif %}
           <tr{% if line.previous_number %} class="table-warning"{% elif line.unmatched %} class="invoice-unmatched" title="Kein Vergleichspreis verfügbar"{% endif %}>
             <td>{{ line.position|default:forloop.counter }}</td>
-            <td><small>{{ line.article }}</small><br>{{ line.name }}{% if line.description %}<div class="small text-secondary">{{ line.description }}</div>{% endif %}</td>
+            <td><small>{{ line.article }}</small><br>{{ line.name }}{% if line.description %}<div class="small text-secondary">{{ line.description }}</div>{% endif %}
+              {% if line.gtin or line.buyer_article or line.notes or line.order or line.sales_order or line.delivery_date or line.period_label or line.source_price or line.adjustment_details %}
+                <details class="invoice-line-details small">
+                  <summary>{% if line.adjustment_details or line.source_price %}Preisdetails{% else %}Details{% endif %}</summary>
+                  {% if line.gtin %}<div>GTIN: {{ line.gtin }}{% if line.invalid_gtin %} <span class="text-danger">Format oder Prüfziffer ungültig</span>{% endif %}</div>{% endif %}
+                  {% if line.buyer_article %}<div>Käufer-Artikelnr.: {{ line.buyer_article }}</div>{% endif %}
+                  {% if line.order %}<div>Bestellung: {{ line.order }}</div>{% endif %}
+                  {% if line.sales_order %}<div>Auftrag: {{ line.sales_order }}</div>{% endif %}
+                  {% if line.delivery_date %}<div>Lieferdatum: {{ line.delivery_date }}</div>{% endif %}
+                  {% if line.period_label %}<div>Leistungszeitraum: {{ line.period_label }}</div>{% endif %}
+                  {% if line.price_details and line.list_price %}<div>Listenpreis: {{ line.list_price }} {{ invoice.currency }}</div>{% endif %}
+                  {% for item in line.price_details %}
+                    <div>{% if item.is_charge %}Preiszuschlag: +{% else %}Preisrabatt: −{% endif %}{{ item.amount }} {{ invoice.currency }} {{ item.reason }}</div>
+                  {% endfor %}
+                  {% if line.source_price %}<div>Preis laut Beleg: {{ line.source_price }} {{ invoice.currency }} je {{ line.source_basis }} {{ line.display_unit }}</div>{% endif %}
+                  {% for item in line.adjustment_details %}
+                    <div>{% if item.is_charge %}Zuschlag{% else %}Rabatt{% endif %}{% if item.reason %} ({{ item.reason }}){% endif %}:
+                      {% if item.percent %}{{ item.percent }} %{% endif %}{% if item.base %} auf {{ item.base }} {{ invoice.currency }}{% endif %}
+                      <strong>{% if item.is_charge %}+{% else %}−{% endif %}{{ item.amount }} {{ invoice.currency }}</strong>
+                    </div>
+                  {% endfor %}
+                  {% if line.source_total %}<div>Positionsnetto laut Beleg: {{ line.source_total }} {{ invoice.currency }}</div>{% endif %}
+                  {% for note in line.notes %}<div>{{ note|linebreaksbr }}</div>{% endfor %}
+                </details>
+              {% endif %}
+            </td>
             <td>{{ line.quantity }} {{ line.display_unit }}</td>
             <td>
               {% if line.previous_number %}
@@ -82,6 +123,16 @@
       {% endfor %}
     </section>
   {% endif %}
+  {% if invoice.charges or invoice.charge_total %}
+    <section class="border-top pt-3 mt-3 text-end small">
+      <h3 class="h6">Rechnungszuschläge{% if invoice.charge_total %} · {{ invoice.charge_total }} {{ invoice.currency }}{% endif %}</h3>
+      {% for item in invoice.charges %}
+        <div>{{ item.reason|default:"Zuschlag" }}{% if item.tax %} ({{ item.tax }} % MwSt.){% endif %}:
+          <strong>+{{ item.amount }} {{ invoice.currency }}</strong>
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
   <div class="table-responsive invoice-totals ms-auto mt-4">
     <table class="table table-sm mb-0">
       <caption class="visually-hidden">Umsätze nach Steuer</caption>
@@ -106,9 +157,24 @@
           <td>{{ invoice.grand_total_amount|default:"–" }}</td>
         </tr>
         {% if invoice.due_payable_amount %}
-          <tr class="fw-bold"><th colspan="3">Zahlbetrag</th><td>{{ invoice.due_payable_amount }} {{ invoice.currency }}</td></tr>
+            <tr class="fw-bold"><th colspan="3">{% if invoice.is_credit %}Gutschriftsbetrag{% else %}Zahlbetrag{% endif %}</th><td>{{ invoice.due_payable_amount }} {{ invoice.currency }}</td></tr>
         {% endif %}
       </tfoot>
     </table>
   </div>
+  {% if invoice.payment_methods or invoice.terms or invoice.payment_references or invoice.mandates %}
+    <section class="border-top pt-3 mt-3 small">
+      <h3 class="h6">Zahlungsinformationen</h3>
+      <div class="invoice-facts">
+        {% if invoice.payment_methods %}<div><strong>Zahlungsart</strong> {{ invoice.payment_methods|join:", " }}</div>{% endif %}
+        {% for term in invoice.terms %}
+          {% if term.due %}<div><strong>Fällig am</strong> {{ term.due }}</div>{% endif %}
+          {% if term.discount %}<div><strong>Skonto</strong> {{ term.discount }} %{% if term.discount_date %} bis {{ term.discount_date }}{% elif term.discount_days %} innerhalb von {{ term.discount_days }} Tagen{% endif %}</div>{% endif %}
+        {% endfor %}
+        {% if invoice.payment_references %}<div><strong>Zahlungsreferenz</strong> {{ invoice.payment_references|join:", " }}</div>{% endif %}
+        {% if invoice.mandates %}<div><strong>Mandatsreferenz</strong> {{ invoice.mandates|join:", " }}</div>{% endif %}
+      </div>
+      {% for term in invoice.terms %}{% if term.description %}<div>{{ term.description|linebreaksbr }}</div>{% endif %}{% endfor %}
+    </section>
+  {% endif %}
 </article>

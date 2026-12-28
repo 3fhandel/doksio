@@ -3538,6 +3538,39 @@ body {
   white-space: normal;
 }
 
+.invoice-credit {
+  color: #075e51;
+  background: #d6f5e9;
+  padding: .3rem .6rem;
+  border-radius: .3rem;
+}
+
+.invoice-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.25rem;
+}
+
+.invoice-facts:not(:empty) {
+  margin-bottom: .8rem;
+}
+
+.invoice-facts strong {
+  color: #475569;
+  margin-right: .25rem;
+}
+
+.invoice-line-details summary {
+  color: #145e73;
+  cursor: pointer;
+  width: fit-content;
+}
+
+.invoice-line-details[open] {
+  border-left: 2px solid #78b7b0;
+  padding-left: .5rem;
+}
+
 .invoice-sheet [data-delivery-search] {
   color: #1555b5;
 }

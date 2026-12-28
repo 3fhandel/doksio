@@ -60,7 +60,7 @@ def index_batch(tenant_id, after=0):
                 )
             if extracted:
                 index_invoice(document, extracted)
-                if extracted.data.get("delivery_references"):
+                if extracted.data:
                     document.einvoice_data.update(extracted.data)
                     document.save(update_fields=["einvoice_data"])
             else:
