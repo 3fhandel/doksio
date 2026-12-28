@@ -2669,7 +2669,7 @@ def test_document_detail_shows_einvoice_tab(client):
     assert url in content
     content = client.get(url).content.decode()
     assert "Apfelsaft" in content
-    assert "12 C62" in content
+    assert "12 ST" in content
     document.einvoice_data.pop("lines")
     document.save(update_fields=["einvoice_data"])
     assert "Apfelsaft" in client.get(url).content.decode()

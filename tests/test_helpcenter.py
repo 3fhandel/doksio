@@ -122,6 +122,7 @@ def test_help_overview_shows_administration_to_tenant_admin(client):
     assert "Rechts steht der neueste Einkauf" in content
     assert "Speicher für E-Rechnungen" in content
     assert "Beträge in eRechnungen" in content
+    assert "deutschen Kurzform (KA)" in content
     settings = client.get(reverse("settings_einvoices", args=[tenant.slug]))
     assert settings.context["contextual_help_topic"].slug == "administration"
     response = client.get(reverse("articles", args=[tenant.slug]))

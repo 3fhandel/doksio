@@ -4,7 +4,7 @@
   {{ price }}
 </button>
 <div popover="auto" class="invoice-price-info" id="price-info-{{ forloop.counter }}">
-  <strong>Netto je {{ line.unit }}</strong>
+  <strong>Netto je {{ line.display_unit }}</strong>
   <div>Zuvor {{ previous }} {{ currency }}</div>
   <div>Jetzt {{ price }} {{ currency }}
     {% if line.percent != None %}<strong>({% if line.increased %}+{% endif %}{{ line.display_percent }} %)</strong>{% endif %}

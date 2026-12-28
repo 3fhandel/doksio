@@ -34,7 +34,7 @@
           <td><strong>{{ p.sku }}</strong> {{ p.name|default:p.description }}</td>
           <td>{{ p.invoice.supplier }}</td>
           <td>{{ p.invoice.number }}<small>{{ p.invoice.issued|date:"d.m.Y" }}</small></td>
-          <td>{{ p.display_quantity|default:"–" }} {{ p.unit }}</td>
+          <td>{{ p.display_quantity|default:"–" }} {{ p.display_unit }}</td>
           <td>{{ p.display_price|default:"–" }} {{ p.invoice.currency }}
             {% if p.previous_number %}<small>Zuvor {{ p.display_previous }}{% if p.percent != None %} ({% if p.increased %}+{% endif %}{{ p.display_percent }} %){% endif %}</small>
             {% elif p.previous == None %}<small>Kein Vergleichspreis</small>{% endif %}

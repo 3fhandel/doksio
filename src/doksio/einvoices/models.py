@@ -2,6 +2,16 @@ from django.db import models
 
 
 class InvoiceSettings(models.Model):
+    unit_format = models.CharField(
+        "Mengeneinheiten",
+        max_length=12,
+        default="short",
+        choices=[
+            ("original", "Originalcode"),
+            ("short", "Deutsche Kurzform"),
+            ("long", "Deutsche Langform"),
+        ],
+    )
     tenant = models.OneToOneField("tenancy.Tenant", on_delete=models.CASCADE)
     amount_format = models.CharField(
         "Beträge darstellen",

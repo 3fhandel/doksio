@@ -30,12 +30,12 @@
           <tr{% if line.previous_number %} class="table-warning"{% elif line.unmatched %} class="invoice-unmatched" title="Kein Vergleichspreis verfügbar"{% endif %}>
             <td>{{ line.position|default:forloop.counter }}</td>
             <td><small>{{ line.article }}</small><br>{{ line.name }}{% if line.description %}<div class="small text-secondary">{{ line.description }}</div>{% endif %}</td>
-            <td>{{ line.quantity }} {{ line.unit }}</td>
+            <td>{{ line.quantity }} {{ line.display_unit }}</td>
             <td>
               {% if line.previous_number %}
                 {% include "includes/invoice_price.html" with price=line.effective previous=line.previous currency=invoice.currency tenant_slug=invoice.tenant_slug %}
               {% else %}{{ line.price }}{% endif %}
-              {% if line.basis %}<div class="small">je {{ line.basis }} {{ line.unit }}</div>{% endif %}
+              {% if line.basis %}<div class="small">je {{ line.basis }} {{ line.display_unit }}</div>{% endif %}
             </td>
             {% include "includes/price_history_cell.html" with tenant_slug=invoice.tenant_slug position_id=line.history_position_id unmatched=line.unmatched row=forloop.counter only %}
             <td>{% if line.tax %}{{ line.tax }} %{% endif %}</td>

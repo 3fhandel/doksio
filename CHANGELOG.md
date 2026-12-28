@@ -6,6 +6,14 @@
 
 ### Neuerungen
 
+- Unter Einstellungen > eRechnungen kannst du zwischen deutschen Einheitenkürzeln, Langformen und Originalcodes wählen. Die Artikelsuche versteht alle drei Schreibweisen.
+
+## Build 20261227-1935
+
+**Datum/Uhrzeit:** 27.12.2026, 19:35 Uhr
+
+### Neuerungen
+
 - In der eRechnung lassen sich einzelne Positionen abhaken oder per Rechtsklick mit einem Ausrufe- oder Fragezeichen markieren. Die Markierungen bleiben für alle am Beleg sichtbar.
 
 - Die Artikeldatenbank filtert nach Preisänderungen oder fehlenden Vergleichspreisen. Über das Druckersymbol kannst du die aktuelle Seite oder alle gefilterten Treffer drucken.

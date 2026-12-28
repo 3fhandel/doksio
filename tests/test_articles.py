@@ -168,7 +168,12 @@ def test_price_popup_and_settings(setup_catalog, client):
     old = buy(1, [(1, 4)])
     current = buy(2, [(1000, "3500.00")])
     url = reverse("settings_einvoices", args=[tenant.slug])
-    assert client.post(url, {"amount_format": "de", "decimals": "2"}).status_code == 302
+    assert (
+        client.post(
+            url, {"amount_format": "de", "decimals": "2", "unit_format": "short"}
+        ).status_code
+        == 302
+    )
     viewer = reverse("documents:einvoice", args=[tenant.slug, current.pk])
     html = client.get(viewer).content.decode()
     assert '<tr class="table-warning">' in html
@@ -185,7 +190,7 @@ def test_price_popup_and_settings(setup_catalog, client):
         "price_history", args=[tenant.slug, current.invoice.position_set.get().pk]
     )
     plot = client.get(history).content.decode()
-    assert "3,50 EUR je C62" in plot and "4,00 EUR je C62" in plot
+    assert "3,50 EUR je ST" in plot and "4,00 EUR je ST" in plot
     printed = client.get(
         reverse("articles", args=[tenant.slug]), {"print": "all"}
     ).content.decode()
@@ -198,7 +203,10 @@ def test_price_popup_and_settings(setup_catalog, client):
         in client.get(reverse("articles", args=[tenant.slug])).content.decode()
     )
     assert (
-        client.post(url, {"amount_format": "original", "decimals": ""}).status_code
+        client.post(
+            url,
+            {"amount_format": "original", "decimals": "", "unit_format": "original"},
+        ).status_code
         == 302
     )
     assert "3500.00" in client.get(viewer).content.decode()
@@ -241,6 +249,33 @@ def test_position_review(client, setup_catalog):
     role.can_access_all_document_spaces = False
     role.save()
     assert client.post(url, payload).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "mode,label", [("short", "KA"), ("long", "Karton"), ("original", "XCT")]
+)
+def test_unit_display(client, setup_catalog, mode, label):
+    tenant, _, buy = setup_catalog
+    buy(1, [(1, 5)], unit="XCT")
+    doc = buy(2, [(2, 8)], unit="XCT")
+    buy(3, [(2, 7)], unit="ZZZ")
+    settings = reverse("settings_einvoices", args=[tenant.slug])
+    assert (
+        client.post(
+            settings, {"amount_format": "de", "decimals": "2", "unit_format": mode}
+        ).status_code
+        == 302
+    )
+    viewer = reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+    assert f"Netto je {label}" in client.get(viewer).content.decode()
+    articles = reverse("articles", args=[tenant.slug])
+    assert "2 ZZZ" in client.get(articles).content.decode()
+    for term in ["KA", "XCT", "Karton"]:
+        result = client.get(articles, {"unit": term})
+        assert result.context["page"].paginator.count == 2
+        assert f"2 {label}" in result.content.decode()
+    assert f"2 {label}" in client.get(articles, {"print": "all"}).content.decode()
+    assert doc.invoice.position_set.get().unit == "XCT"
 
 
 def test_development_filter_and_print(client, setup_catalog):
@@ -287,7 +322,7 @@ def test_price_history(setup_catalog, client):
     assert [p["price"] for p in response.context["points"]] == ["2", "2", "4"]
     assert response.context["price_path"] == "M992 190 L995 190 L1000 10"
     assert response.content.decode().count('class="price-point"') == 3
-    assert "02.10.2026 · Rechnung R-2 · 2 EUR je C62" in response.content.decode()
+    assert "02.10.2026 · Rechnung R-2 · 2 EUR je ST" in response.content.decode()
     assert (
         reverse("documents:detail", args=[tenant.slug, old.pk])
         in response.content.decode()

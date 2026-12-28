@@ -525,7 +525,9 @@ HELP_TOPICS = (
         sections=(
             HelpSection(
                 title="Einkaufshistorie öffnen",
-                text="Suche nach Artikelnummer oder Bezeichnung. Grenze die Liste zum Beispiel "
+                text="Im Feld Einheit kannst du nach Kürzel, Langform oder Originalcode "
+                "suchen, zum Beispiel KA, Karton oder XCT. "
+                "Suche nach Artikelnummer oder Bezeichnung. Grenze die Liste zum Beispiel "
                 "nach Lieferant, Rechnungsdatum, Einheit oder Preis ein. Die Artikelnummer "
                 "öffnet die Einkäufe beim selben Lieferanten, die Rechnungsnummer den Beleg. "
                 "Du siehst nur Positionen aus Rechnungen, die du lesen darfst.",
@@ -736,7 +738,10 @@ HELP_TOPICS = (
             ),
             HelpSection(
                 title="Beträge in eRechnungen",
-                text="Unter Einstellungen > eRechnungen wählst du für alle im Mandanten "
+                text="Bei Mengeneinheiten hast du die Wahl zwischen der voreingestellten "
+                "deutschen Kurzform (KA), der Langform (Karton) und dem Originalcode (XCT). "
+                "Unbekannte Codes bleiben sichtbar. Die Wahl ändert keine Mengen oder Preise. "
+                "Unter Einstellungen > eRechnungen wählst du für alle im Mandanten "
                 "das Zahlenformat und die Nachkommastellen der Einzelpreise. Die Anzeige "
                 "ändert sich auch in der Artikeldatenbank. Der Preisvergleich verwendet "
                 "weiterhin die ungerundeten Werte.",

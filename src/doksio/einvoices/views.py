@@ -16,15 +16,17 @@ from doksio.tenancy.services import get_tenant_for_user
 from .catalog import comparison_filter, highlight_page, unit_price, visible_positions
 from .models import InvoiceSettings
 from .presentation import format_amount, format_price
+from .units import display_unit, matching_codes
 
 
 class InvoiceSettingsForm(forms.ModelForm):
     class Meta:
         model = InvoiceSettings
-        fields = ["amount_format", "decimals"]
+        fields = ["amount_format", "decimals", "unit_format"]
         widgets = {
             "amount_format": forms.Select(attrs={"class": "form-select"}),
             "decimals": forms.Select(attrs={"class": "form-select"}),
+            "unit_format": forms.Select(attrs={"class": "form-select"}),
         }
 
 
@@ -100,6 +102,8 @@ def price_history(request, tenant_slug, position_id):
     )
     for field in form.fields.values():
         field.widget.attrs["class"] = "form-control form-control-sm"
+    settings = InvoiceSettings.objects.filter(tenant=tenant).first() or InvoiceSettings()
+    line.display_unit = display_unit(line.unit, settings)
     context = {"form": form, "line": line, "tenant": tenant}
     if form.is_bound:
         if not form.is_valid():
@@ -121,9 +125,6 @@ def price_history(request, tenant_slug, position_id):
     )
     points = list(purchases)
     if points:
-        settings = (
-            InvoiceSettings.objects.filter(tenant=tenant).first() or InvoiceSettings()
-        )
         prices = [unit_price(p["amount"], p["units"]) for p in points]
         low, high = min(prices), max(prices)
         for p, price in zip(points, prices, strict=True):
@@ -212,6 +213,10 @@ class ArticleSearch(forms.Form):
                 | Q(description__icontains=term)
                 | Q(sku__icontains=term)
             )
+        if unit := data["unit"]:
+            positions = positions.filter(
+                Q(unit__iexact=unit) | Q(unit__in=matching_codes(unit))
+            )
         for field, lookup in {
             "supplier": "invoice__supplier__icontains",
             "number": "invoice__number__icontains",
@@ -219,7 +224,6 @@ class ArticleSearch(forms.Form):
             "end": "invoice__issued__lte",
             "minimum": "price__gte",
             "maximum": "price__lte",
-            "unit": "unit__iexact",
             "currency": "invoice__currency__iexact",
             "sku": "sku",
         }.items():
@@ -302,6 +306,7 @@ def display_rows(lines, positions, settings):
     highlight_page(lines, positions)
     for line in lines:
         line.display_price = format_price(line.price, settings)
+        line.display_unit = display_unit(line.unit, settings)
         line.display_quantity = format_amount(line.quantity, settings)
         line.display_net = format_amount(line.net, settings, places=2)
         if hasattr(line, "previous_number"):

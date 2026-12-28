@@ -2,6 +2,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
 from .catalog import allocated_nets, number, unit_price
 from .models import InvoiceSettings
+from .units import display_unit
 
 
 def format_price(value, settings):
@@ -51,6 +52,7 @@ def present_invoice(invoice, tenant):
         discount["amount"] = format_amount(discount["amount"], settings)
         discount["tax"] = format_amount(discount["tax"], settings)
     for row, net in zip(invoice.get("lines", []), nets, strict=True):
+        row["display_unit"] = display_unit(row.get("unit", ""), settings)
         price = unit_price(net, number(row.get("quantity")))
         if price is not None:
             row["price"] = price
