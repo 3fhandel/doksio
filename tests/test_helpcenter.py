@@ -55,6 +55,9 @@ def test_help_overview_shows_user_topics_and_hides_restricted_topics(client):
     assert "Wiedervorlagen" in content
     assert "Dokumente aufteilen und zusammenführen" in content
     assert "Rechnungspositionen prüfen" in content
+    assert "Sammelrechnung nach Lieferschein" in content
+    assert "Nummern im Freitext und Auftragsnummern" in content
+    assert "Verknüpfungssuche mit dieser Nummer" in content
     assert "Bilder werden dabei als einzelne Seiten" in content
     assert "standardmäßig stehen die neuesten oben" in content
     assert "Profil &gt; Wiedervorlagen" in content

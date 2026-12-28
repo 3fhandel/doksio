@@ -3258,7 +3258,56 @@ def _invoice_for_viewer(document: Document, user) -> dict:
                 amounts["gross_amount"] = format(gross, ".2f")
         invoice["tax_breakdown"].append(amounts)
     invoice["tenant_slug"] = document.tenant.slug
-    return present_invoice(invoice, document.tenant)
+    invoice = present_invoice(invoice, document.tenant)
+    if document.status == Document.Status.ACTIVE:
+        _prepare_delivery_links(invoice, document, user)
+    return invoice
+
+
+def _delivery_pattern(number):
+    return rf"(^|[^a-zA-Z0-9]){re.escape(number)}($|[^a-zA-Z0-9])"
+
+
+def _prepare_delivery_links(invoice, document, user):
+    headers = [{"number": number} for number in invoice.get("delivery_references", [])]
+    invoice["delivery_links"] = headers
+    headings = [
+        row["delivery_heading"] for row in invoice.get("lines", [])
+        if row.get("delivery_heading", {}).get("number")
+    ]
+    links = headers + headings
+    if not links:
+        return
+
+    relations = DocumentRelation.objects.filter(tenant=document.tenant)
+    related = Document.objects.filter(
+        Q(pk__in=relations.filter(first_document=document).values("second_document"))
+        | Q(pk__in=relations.filter(second_document=document).values("first_document")),
+        tenant=document.tenant, status=Document.Status.ACTIVE,
+    )
+    visible = filter_documents_for_user(related, user, document.tenant)
+    patterns = {
+        link["number"]: re.compile(_delivery_pattern(link["number"]), re.I)
+        for link in links
+    }
+    matches = {}
+    for candidate in visible.select_related("search_index").only(
+        "title", "search_index__filenames_text", "search_index__metadata_text",
+        "search_index__ocr_text",
+    ).prefetch_related("files"):
+        index = getattr(candidate, "search_index", None)
+        fields = [candidate.title, *(f.original_filename for f in candidate.files.all())]
+        if index:
+            fields.extend([index.filenames_text, index.metadata_text, index.ocr_text])
+        for number, pattern in patterns.items():
+            if any(pattern.search(value) for value in fields):
+                # Never guess between multiple linked documents.
+                matches[number] = candidate if number not in matches else None
+    for link in links:
+        candidate = matches.get(link["number"])
+        if candidate:
+            link["preview"], _ = _document_preview(candidate)
+            link["document"] = candidate
 
 
 def _delivery_references_for_document(document: Document) -> list[str]:
@@ -3383,7 +3432,7 @@ def document_relation_picker_search(
     if references:
         matches = Q()
         for reference in references:
-            pattern = rf"(^|[^a-zA-Z0-9]){re.escape(reference)}($|[^a-zA-Z0-9])"
+            pattern = _delivery_pattern(reference)
             matches |= (
                 Q(title__iregex=pattern)
                 | Q(search_index__filenames_text__iregex=pattern)

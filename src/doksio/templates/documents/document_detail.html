@@ -1223,14 +1223,15 @@
           }
         });
       });
-      const openPicker = (trigger) => {
+      const openPicker = (trigger, query = "", defaults = trigger) => {
         window.clearTimeout(closeTimer);
+        window.clearTimeout(searchTimer);
         returnFocus = trigger;
-        input.value = "";
-        const defaultSpace = trigger?.getAttribute("data-relation-default-space") || "";
-        const defaultWorkflowStatus = trigger?.getAttribute("data-relation-default-workflow-status") || "any";
-        const defaultIncludeChildren = trigger?.getAttribute("data-relation-default-include-children");
-        const filtersEditable = trigger?.getAttribute("data-relation-filters-editable") !== "0";
+        input.value = query;
+        const defaultSpace = defaults?.dataset.relationDefaultSpace || "";
+        const defaultWorkflowStatus = defaults?.dataset.relationDefaultWorkflowStatus || "any";
+        const defaultIncludeChildren = defaults?.dataset.relationDefaultIncludeChildren;
+        const filtersEditable = defaults?.dataset.relationFiltersEditable !== "0";
         targetInput.value = "";
         selected.textContent = "Noch kein Dokument ausgewählt.";
         if (submitButton) {
@@ -1282,6 +1283,12 @@
       document.querySelectorAll("[data-relation-picker-open]").forEach((button) => {
         button.setAttribute("aria-expanded", "false");
         button.addEventListener("click", () => openPicker(button));
+      });
+      document.addEventListener("click", (event) => {
+        const link = event.target.closest("[data-delivery-search]");
+        if (!link) return;
+        const tasks = document.querySelectorAll("[data-relation-picker-open][data-relation-default-space]");
+        openPicker(link, link.dataset.deliverySearch, tasks.length === 1 ? tasks[0] : null);
       });
       picker.querySelectorAll("[data-relation-picker-close]").forEach((button) => {
         button.addEventListener("click", closePicker);

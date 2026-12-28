@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
 from .catalog import invoice_prices, number
@@ -30,6 +31,32 @@ def format_amount(value, settings, *, places=None):
             return result.translate(str.maketrans(".,", ",.")) if german else result
     except InvalidOperation:
         return str(value)
+
+
+def group_deliveries(invoice):
+    rows = invoice.get("lines", [])
+    if not any(row.get("delivery") for row in rows):
+        return
+    groups = {}
+    for index, row in enumerate(rows, 1):
+        row.setdefault("position", str(index))
+        delivery = row.get("delivery", {})
+        groups.setdefault(delivery.get("number", ""), []).append(row)
+    invoice["lines"] = []
+    for number, group in groups.items():
+        stamp = next(
+            (r["delivery"]["date"] for r in group if r.get("delivery", {}).get("date")),
+            "",
+        )
+        try:
+            issued = date.fromisoformat(stamp)
+        except ValueError:
+            issued = None
+        group[0]["delivery_heading"] = {"number": number, "date": issued}
+        invoice["lines"].extend(group)
+    invoice["delivery_references"] = [
+        ref for ref in invoice.get("delivery_references", []) if ref not in groups
+    ]
 
 
 def present_invoice(invoice, tenant):
@@ -72,4 +99,5 @@ def present_invoice(invoice, tenant):
         ):
             if field in row:
                 row[field] = format_amount(row[field], settings)
+    group_deliveries(invoice)
     return invoice

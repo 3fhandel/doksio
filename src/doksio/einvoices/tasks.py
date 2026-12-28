@@ -60,6 +60,9 @@ def index_batch(tenant_id, after=0):
                 )
             if extracted:
                 index_invoice(document, extracted)
+                if extracted.data.get("delivery_references"):
+                    document.einvoice_data.update(extracted.data)
+                    document.save(update_fields=["einvoice_data"])
             else:
                 logger.warning("Keine XML für Dokument %s", document.pk)
         except Exception:

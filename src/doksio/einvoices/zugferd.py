@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from typing import BinaryIO
@@ -134,10 +135,17 @@ def parse_invoice_xml(raw_xml: str | bytes) -> dict:
 
     root_name = _local_name(root.tag)
     if root_name == "CrossIndustryInvoice":
-        return _parse_cross_industry_invoice(root)
-    if root_name == "Invoice":
-        return _parse_ubl_invoice(root)
-    return {}
+        data = _parse_cross_industry_invoice(root)
+    elif root_name == "Invoice":
+        data = _parse_ubl_invoice(root)
+    else:
+        return {}
+    refs = dict.fromkeys(data["delivery_references"])
+    for line in data["lines"]:
+        if delivery := line.get("delivery"):
+            refs[delivery["number"]] = None
+    data["delivery_references"] = list(refs)
+    return data
 
 
 def _extract_with_pypdf(content: bytes) -> tuple[str, bytes] | None:
@@ -291,6 +299,44 @@ def _header_discounts(root, *, cii):
     return discounts
 
 
+def _line_delivery(line, *, cii):
+    if not cii:
+        for ref in _iter_descendants(line, "DespatchLineReference"):
+            number = _text(ref, "DocumentReference", "ID")
+            if number:
+                return {
+                    "number": number,
+                    "position": _text(ref, "LineID"),
+                    "date": _text(ref, "DocumentReference", "IssueDate"),
+                }
+        return None
+
+    for tag in ("DespatchAdviceReferencedDocument", "AdditionalReferencedDocument"):
+        for ref in _iter_descendants(line, tag):
+            number = _text(ref, "IssuerAssignedID")
+            position = _text(ref, "LineID")
+            stamp = _text(ref, "FormattedIssueDateTime", "DateTimeString")
+            try:
+                issued = date.fromisoformat(stamp).isoformat()
+            except ValueError:
+                issued = ""
+            if not number:
+                continue
+            # Type 130 alone is a generic object reference, not a delivery note.
+            if tag == "AdditionalReferencedDocument" and not (
+                _text(ref, "TypeCode") == "130"
+                and position
+                and issued
+                and ref
+                in line.findall(
+                    "./{*}SpecifiedLineTradeAgreement/{*}AdditionalReferencedDocument"
+                )
+            ):
+                continue
+            return {"number": number, "position": position, "date": issued}
+    return None
+
+
 def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
     lines = []
     tag = "IncludedSupplyChainTradeLineItem" if cii else "InvoiceLine"
@@ -337,6 +383,8 @@ def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
                 "tax": _text(line, "Item", "ClassifiedTaxCategory", "Percent"),
                 "total": _text(line, "LineExtensionAmount"),
             }
+        if delivery := _line_delivery(line, cii=cii):
+            row["delivery"] = delivery
         parent = _find_child(line, settlement) if cii else line
         adjustments = [item for item, _ in _adjustments(parent, cii=cii)]
         if adjustments:

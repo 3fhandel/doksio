@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from doksio.accounts.models import TenantMembership
 from doksio.accounts.services import EnsureDefaultTenantRoles
-from doksio.documents.models import Document
+from doksio.documents.models import Document, DocumentFile, DocumentRelation
 from doksio.documents.services import CreateDocumentSpace
 from doksio.einvoices.catalog import allocated_nets, index_invoice, invoice_prices
 from doksio.einvoices.models import InvoiceStatistics, Position
@@ -475,6 +475,128 @@ def test_reprice_existing_invoice(setup_catalog, client):
         reverse("documents:einvoice", args=[tenant.slug, later.pk])
     ).content.decode()
     assert "Zuvor 7.86592" in html
+
+
+def test_delivery_backfill_and_grouping(setup_catalog, client):
+    tenant, _, buy = setup_catalog
+    doc = buy(1, [(1, 2)] * 4)
+    rows = []
+    for i, (ref, stamp) in enumerate(
+        [
+            ("LS-A", "20261001"),
+            ("LS-B", "20261002"),
+            ("LS-A", "20261001"),
+            ("OTHER", ""),
+        ]
+    ):
+        rows.append(f"""<IncludedSupplyChainTradeLineItem>
+          <SpecifiedTradeProduct><Name>Produkt-{i}</Name></SpecifiedTradeProduct>
+          <SpecifiedLineTradeAgreement><AdditionalReferencedDocument>
+            <IssuerAssignedID>{ref}</IssuerAssignedID><LineID>00{i}</LineID>
+            <TypeCode>130</TypeCode><FormattedIssueDateTime>
+              <DateTimeString>{stamp}</DateTimeString>
+            </FormattedIssueDateTime>
+          </AdditionalReferencedDocument></SpecifiedLineTradeAgreement>
+        </IncludedSupplyChainTradeLineItem>""")
+    doc.invoice.xml = (
+        "<CrossIndustryInvoice>" + "".join(rows) + "</CrossIndustryInvoice>"
+    ).encode()
+    doc.invoice.save()
+    doc.invoice.position_set.filter(ordinal=2).update(review_symbol="question")
+    doc.einvoice_data.update(discounts=[], delivery_references=[])
+    doc.save()
+    migrate = import_module("doksio.einvoices.migrations.0008_delivery_references")
+    for _ in range(2):
+        migrate.backfill(apps, SimpleNamespace(connection=connection))
+    doc.refresh_from_db()
+    assert doc.einvoice_data["lines"][2]["delivery"]["position"] == "002"
+    html = client.get(
+        reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+    ).content.decode()
+    assert html.count('data-delivery-search="LS-A"') == 1
+    assert "Lieferdatum 01.10.2026" in html
+    assert "Ohne Lieferscheinzuordnung" in html
+    assert (
+        html.index("Produkt-2")
+        < html.index('data-symbol="question"')
+        < html.index("Produkt-1")
+    )
+    url = reverse("documents:relation_picker_search", args=[tenant.slug, doc.pk])
+    assert client.get(url).json()["delivery_references"] == ["LS-A", "LS-B"]
+
+
+@pytest.mark.parametrize("number", ["", "LS-42"])
+def test_only_structured_header_delivery(setup_catalog, client, number):
+    tenant, _, buy = setup_catalog
+    doc = buy(1, [(1, 2)])
+    data = parse_invoice_xml(f"""<CrossIndustryInvoice>
+      <ExchangedDocument><IncludedNote>
+        <Content>Basierend auf Lieferungen 1234567. 1234568.</Content>
+      </IncludedNote></ExchangedDocument>
+      <SupplyChainTradeTransaction>
+        <IncludedSupplyChainTradeLineItem>
+          <SpecifiedTradeProduct><Name>Saft</Name>
+            <Description>Auftrag: AT123 vom 01.10.2026</Description>
+          </SpecifiedTradeProduct>
+        </IncludedSupplyChainTradeLineItem>
+        <ApplicableHeaderTradeDelivery><DespatchAdviceReferencedDocument>
+          <IssuerAssignedID>{number}</IssuerAssignedID>
+        </DespatchAdviceReferencedDocument></ApplicableHeaderTradeDelivery>
+      </SupplyChainTradeTransaction>
+    </CrossIndustryInvoice>""")
+    assert data["delivery_references"] == ([number] if number else [])
+    assert "delivery" not in data["lines"][0]
+    doc.einvoice_data.update(
+        lines=data["lines"], delivery_references=data["delivery_references"]
+    )
+    doc.save()
+    html = client.get(
+        reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+    ).content.decode()
+    assert ('data-delivery-search="LS-42"' in html) == bool(number)
+    assert "Ohne Lieferscheinzuordnung" not in html
+    assert "Lieferschein LS-42" not in html
+
+
+def test_linked_delivery_preview_requires_unique_match(setup_catalog, client):
+    tenant, _, buy = setup_catalog
+    doc = buy(1, [(1, 2)])
+    doc.einvoice_data.update(discounts=[], delivery_references=["LS-42", "LS-4"])
+    doc.save()
+    url = reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+    related = Document.objects.create(tenant=tenant, space=doc.space, title="Scan")
+    from doksio.search.models import DocumentSearchIndex
+
+    DocumentSearchIndex.objects.create(
+        tenant=tenant, document=related, title="Scan", ocr_text="Nummer: ls-42."
+    )
+    pdf = DocumentFile.objects.create(
+        tenant=tenant, document=related, original_filename="scan.pdf",
+        storage_key="test/scan.pdf", content_type="application/pdf",
+        version=1, byte_size=10, sha256="a" * 64,
+    )
+    assert 'data-delivery-search="LS-42"' in client.get(url).content.decode()
+    DocumentRelation.objects.create(tenant=tenant, first_document=doc, second_document=related)
+    html = client.get(url).content.decode()
+    assert 'data-delivery-search="LS-4"' in html
+    assert 'data-delivery-search="LS-42"' not in html
+    assert "data-document-quick-preview" in html
+    assert reverse("documents:download", args=[tenant.slug, pdf.pk]) in html
+    other = Document.objects.create(tenant=tenant, space=doc.space, title="LS-42")
+    DocumentRelation.objects.create(tenant=tenant, first_document=doc, second_document=other)
+    assert 'data-delivery-search="LS-42"' in client.get(url).content.decode()
+    other.status = Document.Status.DELETED
+    other.save()
+    assert "data-document-quick-preview" in client.get(url).content.decode()
+
+
+def test_ubl_delivery_line():
+    data = parse_invoice_xml("""<Invoice><InvoiceLine><DespatchLineReference>
+      <LineID>003</LineID><DocumentReference><ID>LS-3</ID>
+      <IssueDate>2026-12-01</IssueDate></DocumentReference>
+    </DespatchLineReference></InvoiceLine></Invoice>""")
+    assert data["delivery_references"] == ["LS-3"]
+    assert data["lines"][0]["delivery"]["position"] == "003"
 
 
 def test_discount_groups():

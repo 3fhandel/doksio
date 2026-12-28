@@ -6,6 +6,10 @@
 
 ### Neuerungen
 
+- Ein Klick auf eine Lieferscheinnummer in der E-Rechnung öffnet die Vorschau des verknüpften Belegs oder die Verknüpfungssuche mit dieser Nummer.
+
+- Doksio zeigt Lieferscheinnummern im Rechnungskopf oder gruppiert die zugeordneten Positionen nach Lieferschein und Datum. Für die Anzeige und die Verknüpfungsvorschläge zählen auch bei älteren E-Rechnungen nur ausdrücklich zugeordnete Nummern, keine Angaben im Freitext.
+
 - Unter Einstellungen > eRechnungen kannst du zwischen deutschen Einheitenkürzeln, Langformen und Originalcodes wählen. Die Artikelsuche versteht alle drei Schreibweisen.
 
 ### Änderungen

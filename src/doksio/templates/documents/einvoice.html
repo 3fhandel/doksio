@@ -10,7 +10,9 @@
     <div class="col-sm-6"><small>Empfänger</small><br><strong>{{ invoice.buyer_name|default:"–" }}</strong><div>{{ invoice.buyer_address|linebreaksbr }}</div></div>
     <div class="col-sm-6 text-sm-end"><small>Rechnungssteller</small><br><strong>{{ invoice.seller_name|default:"–" }}</strong><div>{{ invoice.seller_address|linebreaksbr }}</div></div>
   </div>
-  {% if invoice.delivery_references %}<p>Lieferscheine {{ invoice.delivery_references|join:", " }}</p>{% endif %}
+  {% if invoice.delivery_links %}
+    <p>Lieferscheine {% for link in invoice.delivery_links %}{% include "documents/delivery_link.html" %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  {% elif invoice.delivery_references %}<p>Lieferscheine {{ invoice.delivery_references|join:", " }}</p>{% endif %}
   {% if invoice.lines %}
     {% if invoice.document_id %}
       <div class="invoice-check-menu" popover="auto" aria-label="Prüfsymbol auswählen">
@@ -27,6 +29,16 @@
         <thead><tr><th>Pos.</th><th>Artikel</th><th>Menge</th><th>Einzelpreis</th><th class="price-history-column" aria-label="Preisentwicklung"></th><th>MwSt.</th><th>Netto {{ invoice.currency }}</th>{% if invoice.document_id %}<th aria-label="Prüfstatus"></th>{% endif %}</tr></thead>
         <tbody>
         {% for line in invoice.lines %}
+          {% if line.delivery_heading %}
+            <tr class="table-info">
+              <th class="text-start py-2" colspan="{% if invoice.document_id %}8{% else %}7{% endif %}">
+                {% if line.delivery_heading.number %}
+                  Lieferschein {% if invoice.document_id %}{% include "documents/delivery_link.html" with link=line.delivery_heading %}{% else %}{{ line.delivery_heading.number }}{% endif %}
+                  {% if line.delivery_heading.date %}<span class="fw-normal ms-2">Lieferdatum {{ line.delivery_heading.date|date:"d.m.Y" }}</span>{% endif %}
+                {% else %}Ohne Lieferscheinzuordnung{% endif %}
+              </th>
+            </tr>
+          {% endif %}
           <tr{% if line.previous_number %} class="table-warning"{% elif line.unmatched %} class="invoice-unmatched" title="Kein Vergleichspreis verfügbar"{% endif %}>
             <td>{{ line.position|default:forloop.counter }}</td>
             <td><small>{{ line.article }}</small><br>{{ line.name }}{% if line.description %}<div class="small text-secondary">{{ line.description }}</div>{% endif %}</td>
@@ -46,7 +58,7 @@
                   <button type="button" class="document-review-swatch invoice-check"
                     data-symbol="{{ line.review_symbol }}"
                     data-position-review="{% url 'documents:einvoice_position_review' invoice.tenant_slug invoice.document_id line.review_id %}"
-                    aria-label="Position {{ forloop.counter }} prüfen" aria-pressed="{{ line.review_symbol|yesno:'true,false' }}"
+                    aria-label="Position {{ line.position|default:forloop.counter }} prüfen" aria-pressed="{{ line.review_symbol|yesno:'true,false' }}"
                     title="Markierung umschalten · Rechtsklick für andere Symbole"></button>
                 {% endif %}
               </td>

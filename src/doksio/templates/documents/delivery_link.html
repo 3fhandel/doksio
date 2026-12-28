@@ -1,0 +1,15 @@
+{% if link.preview %}
+  <button type="button" class="btn btn-link p-0 align-baseline fw-semibold"
+          data-document-quick-preview
+          data-preview-src="{% url 'documents:download' invoice.tenant_slug link.preview.id %}?inline=1"
+          data-preview-content-type="{{ link.preview.content_type }}"
+          data-preview-title="{{ link.document.title }}"
+          title="Lieferschein in der Vorschau öffnen">{{ link.number }}</button>
+{% elif link.document %}
+  <a href="{% url 'documents:detail' invoice.tenant_slug link.document.id %}" target="_blank" rel="noopener"
+     title="Verknüpftes Dokument öffnen">{{ link.number }}</a>
+{% else %}
+  <button type="button" class="btn btn-link p-0 align-baseline fw-semibold"
+          data-delivery-search="{{ link.number }}"
+          title="Lieferschein suchen und verknüpfen">{{ link.number }}</button>
+{% endif %}

@@ -214,8 +214,15 @@ HELP_TOPICS = (
             HelpSection(
                 title="Dokumente verknüpfen",
                 text=(
-                    "Enthält eine E-Rechnung Lieferscheinnummern, zeigt Doksio "
-                    "passende Belege innerhalb der gewählten Filter an. Wähle "
+                    "Lieferscheinnummern für die gesamte E-Rechnung stehen im Rechnungskopf. "
+                    "Sind die Nummern einzelnen Positionen zugeordnet, gruppiert Doksio "
+                    "die Positionen einer Sammelrechnung nach Lieferschein. "
+                    "Nummern im Freitext und Auftragsnummern zählen nicht als Lieferscheine. "
+                    "Klicke auf eine Lieferscheinnummer, um die Vorschau des verknüpften "
+                    "Belegs zu öffnen. Ist kein Beleg eindeutig zugeordnet, öffnet sich "
+                    "die Verknüpfungssuche mit dieser Nummer. "
+                    "Beim Verknüpfen siehst du für alle erkannten Nummern "
+                    "passende Belege innerhalb der gewählten Filter. Wähle "
                     "den passenden Beleg aus und bestätige die Verknüpfung. "
                     "Für weitere Lieferscheine öffnest du die Suche erneut. "
                     "Mit einem eigenen Suchbegriff kannst du auch andere "
