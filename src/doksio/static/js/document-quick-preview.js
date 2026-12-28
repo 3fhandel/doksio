@@ -11,6 +11,7 @@
     "[data-document-quick-preview-status]",
   );
   const modalTitle = modalElement?.querySelector(".modal-title");
+  const openDocument = modalElement?.querySelector("[data-preview-open]");
   if (
     !modalElement
     || !previewBody
@@ -18,6 +19,7 @@
     || !previewCanvas
     || !previewStatus
     || !modalTitle
+    || !openDocument
     || !window.bootstrap
   ) {
     return;
@@ -134,6 +136,13 @@
     await resetPreview();
     const expectedGeneration = generation;
     modalTitle.textContent = title;
+    const documentUrl = trigger.dataset.previewDocumentUrl;
+    openDocument.hidden = !documentUrl;
+    if (documentUrl) {
+      openDocument.href = documentUrl;
+    } else {
+      openDocument.removeAttribute("href");
+    }
     const modalShown = new Promise((resolve) => {
       modalElement.addEventListener("shown.bs.modal", resolve, { once: true });
     });

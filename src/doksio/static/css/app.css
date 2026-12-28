@@ -3538,6 +3538,10 @@ body {
   white-space: normal;
 }
 
+.invoice-sheet [data-delivery-search] {
+  color: #1555b5;
+}
+
 .invoice-sheet :is(td, th):not(:nth-child(2)) {
   white-space: nowrap;
   text-align: right;

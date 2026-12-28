@@ -7,6 +7,7 @@
         class="document-row-thumbnail document-row-thumbnail-button workflow-task-thumbnail"
         type="button"
         data-document-quick-preview
+        data-preview-document-url="{% url 'documents:detail' tenant.slug task.document.id %}"
         data-preview-src="{% url 'documents:download' task.document.tenant.slug preview.id %}?inline=1"
         data-preview-content-type="{{ preview.content_type }}"
         data-preview-title="{{ task.document.title }}"

@@ -558,6 +558,29 @@ def test_only_structured_header_delivery(setup_catalog, client, number):
     assert "Lieferschein LS-42" not in html
 
 
+@pytest.mark.parametrize(
+    ("position", "fragment"),
+    [
+        ("1234,56,78", "#invoice-scroll=1234,56,78"),
+        ("0,0,0", "#invoice-scroll=0,0,0"),
+        ("", ""),
+        ("12,foo,34", ""),
+    ],
+)
+def test_link_invoice_returns_to_position(setup_catalog, client, position, fragment):
+    tenant, _, buy = setup_catalog
+    invoice = buy(1, [(1, 2)])
+    delivery = Document.objects.create(tenant=tenant, space=invoice.space, title="LS-42")
+    url = reverse("documents:detail", args=[tenant.slug, invoice.pk]) + "?nav_position=3"
+    response = client.post(url, {
+        "action": "add_relation",
+        "target_document_id": delivery.pk,
+        "invoice_scroll": position,
+    })
+    assert response.status_code == 302
+    assert response.url == url + fragment
+
+
 def test_linked_delivery_preview_requires_unique_match(setup_catalog, client):
     tenant, _, buy = setup_catalog
     doc = buy(1, [(1, 2)])
@@ -580,6 +603,9 @@ def test_linked_delivery_preview_requires_unique_match(setup_catalog, client):
     html = client.get(url).content.decode()
     assert 'data-delivery-search="LS-4"' in html
     assert 'data-delivery-search="LS-42"' not in html
+    assert 'Verknüpft: </span>LS-42' in html
+    detail = reverse("documents:detail", args=[tenant.slug, related.pk])
+    assert f'data-preview-document-url="{detail}"' in html
     assert "data-document-quick-preview" in html
     assert reverse("documents:download", args=[tenant.slug, pdf.pk]) in html
     other = Document.objects.create(tenant=tenant, space=doc.space, title="LS-42")

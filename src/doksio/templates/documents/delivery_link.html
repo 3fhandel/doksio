@@ -1,13 +1,14 @@
 {% if link.preview %}
-  <button type="button" class="btn btn-link p-0 align-baseline fw-semibold"
+  <button type="button" class="btn btn-link text-success p-0 align-baseline fw-semibold"
           data-document-quick-preview
+          data-preview-document-url="{% url 'documents:detail' invoice.tenant_slug link.document.id %}"
           data-preview-src="{% url 'documents:download' invoice.tenant_slug link.preview.id %}?inline=1"
           data-preview-content-type="{{ link.preview.content_type }}"
           data-preview-title="{{ link.document.title }}"
-          title="Lieferschein in der Vorschau öffnen">{{ link.number }}</button>
+          title="Verknüpften Lieferschein in der Vorschau öffnen">{% include "includes/icons.html" with icon="check" %}<span class="visually-hidden">Verknüpft: </span>{{ link.number }}</button>
 {% elif link.document %}
-  <a href="{% url 'documents:detail' invoice.tenant_slug link.document.id %}" target="_blank" rel="noopener"
-     title="Verknüpftes Dokument öffnen">{{ link.number }}</a>
+  <a class="text-success fw-semibold" href="{% url 'documents:detail' invoice.tenant_slug link.document.id %}" target="_blank" rel="noopener"
+     title="Verknüpftes Dokument öffnen">{% include "includes/icons.html" with icon="check" %}<span class="visually-hidden">Verknüpft: </span>{{ link.number }}</a>
 {% else %}
   <button type="button" class="btn btn-link p-0 align-baseline fw-semibold"
           data-delivery-search="{{ link.number }}"

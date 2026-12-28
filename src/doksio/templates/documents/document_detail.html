@@ -621,6 +621,7 @@
             <form method="post" data-document-relation-form>
               {% csrf_token %}
               <input type="hidden" name="action" value="add_relation">
+              <input type="hidden" name="invoice_scroll" disabled>
               {{ relation_form.target_document_id }}
               <div class="document-relation-workspace-header">
                 <div>
@@ -1045,6 +1046,40 @@
         return;
       }
       const searchUrl = picker.getAttribute("data-search-url");
+      const invoicePane = document.getElementById("invoice-pane");
+      const invoiceTab = document.getElementById("invoice-tab");
+      if (invoicePane && invoiceTab) {
+        form.addEventListener("submit", () => {
+          const position = form.elements.invoice_scroll;
+          position.disabled = !invoicePane.classList.contains("active");
+          const table = invoicePane.querySelector(".table-responsive");
+          position.value = [invoicePane.scrollTop, table?.scrollLeft || 0, window.scrollY]
+            .map(value => Math.max(0, Math.round(value))).join(",");
+        });
+
+        const saved = location.hash.match(/^#invoice-scroll=(\d+),(\d+),(\d+)$/);
+        if (saved) {
+          history.replaceState(history.state, "", location.pathname + location.search);
+          const restore = () => {
+            if (!invoicePane.querySelector(".invoice-sheet")) return;
+            document.removeEventListener("htmx:afterSettle", restore);
+            if (!invoicePane.classList.contains("active")) return;
+            invoicePane.scrollTop = Number(saved[1]);
+            const table = invoicePane.querySelector(".table-responsive");
+            if (table) table.scrollLeft = Number(saved[2]);
+            window.scrollTo({ top: Number(saved[3]), behavior: "instant" });
+          };
+          window.addEventListener("load", () => {
+            if (invoicePane.querySelector(".invoice-sheet")) {
+              restore();
+            } else {
+              // The PDF tab loads its invoice only when the tab is first shown.
+              document.addEventListener("htmx:afterSettle", restore);
+              bootstrap.Tab.getOrCreateInstance(invoiceTab).show();
+            }
+          }, { once: true });
+        }
+      }
       const sidepanel = picker.closest(".document-sidepanel");
       const workspace = picker.closest(".document-workspace");
       const input = picker.querySelector("[data-relation-search-input]");
@@ -1091,6 +1126,7 @@
             thumbnail.classList.add("document-row-thumbnail-button");
             thumbnail.dataset.documentQuickPreview = "";
             thumbnail.dataset.previewSrc = item.preview_url;
+            thumbnail.dataset.previewDocumentUrl = item.document_url;
             thumbnail.dataset.previewContentType = item.preview_content_type || "";
             thumbnail.dataset.previewTitle = item.title;
             thumbnail.setAttribute("aria-label", `Schnellvorschau für ${item.title} öffnen`);

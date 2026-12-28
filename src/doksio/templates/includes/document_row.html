@@ -7,6 +7,7 @@
         class="document-row-thumbnail document-row-thumbnail-button"
         type="button"
         data-document-quick-preview
+        data-preview-document-url="{% url 'documents:detail' tenant.slug document.id %}"
         data-preview-src="{% url 'documents:download' document.tenant.slug preview.id %}?inline=1"
         data-preview-content-type="{{ preview.content_type }}"
         data-preview-title="{{ document.title }}"

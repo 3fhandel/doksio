@@ -2530,7 +2530,13 @@ def document_detail(
                     actor=request.user,
                 ).execute()
                 messages.success(request, "Dokument wurde verknüpft.")
-                return redirect(request.get_full_path())
+                destination = request.get_full_path()
+                position = request.POST.get("invoice_scroll", "")
+                if document.einvoice_data and re.fullmatch(
+                    r"[0-9]{1,9}(?:,[0-9]{1,9}){2}", position
+                ):
+                    destination += f"#invoice-scroll={position}"
+                return redirect(destination)
         elif action == "remove_relation":
             relation = get_object_or_404(
                 DocumentRelation,
@@ -3473,6 +3479,7 @@ def document_relation_picker_search(
                 "%d.%m.%Y %H:%M"
             ),
             "thumbnail_url": thumbnail_url(candidate),
+            "document_url": reverse("documents:detail", args=[tenant.slug, candidate.pk]),
             "preview_url": preview_url,
             "preview_content_type": (
                 preview_file.content_type if preview_file is not None else ""

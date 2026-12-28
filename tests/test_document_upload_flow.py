@@ -5260,6 +5260,8 @@ def test_document_list_uses_thumbnail_in_document_row(client, monkeypatch):
     assert "document-row-thumbnail" in content
     assert "document-row-thumbnail-button" in content
     assert "data-document-quick-preview" in content
+    assert "data-preview-open" in content
+    assert "data-preview-document-url" in content
     assert "documentQuickPreviewModal" in content
     assert "document-quick-preview.js" in content
     assert "document-row-open" in content
