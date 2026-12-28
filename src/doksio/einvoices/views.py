@@ -120,7 +120,7 @@ def price_history(request, tenant_slug, position_id):
             price__gte=0,
         )
         .values("invoice__issued", "invoice__document_id", "invoice__number")
-        .annotate(amount=Sum("net"), units=Sum("quantity"))
+        .annotate(amount=Sum(F("price") * F("quantity")), units=Sum("quantity"))
         .order_by("invoice__issued", "invoice__document_id")
     )
     points = list(purchases)

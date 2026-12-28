@@ -1,6 +1,6 @@
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
-from .catalog import allocated_nets, number, unit_price
+from .catalog import invoice_prices, number
 from .models import InvoiceSettings
 from .units import display_unit
 
@@ -46,14 +46,14 @@ def present_invoice(invoice, tenant):
     for row in invoice["tax_breakdown"]:
         for field in ("rate", "net_amount", "tax_amount", "gross_amount"):
             row[field] = format_amount(row.get(field), settings)
-    nets, discounts = allocated_nets(invoice)
+    nets, prices, discounts = invoice_prices(invoice)
     invoice["discounts"] = discounts
     for discount in discounts:
         discount["amount"] = format_amount(discount["amount"], settings)
         discount["tax"] = format_amount(discount["tax"], settings)
-    for row, net in zip(invoice.get("lines", []), nets, strict=True):
+    for row, net, price in zip(invoice.get("lines", []), nets, prices, strict=True):
         row["display_unit"] = display_unit(row.get("unit", ""), settings)
-        price = unit_price(net, number(row.get("quantity")))
+        price = row.get("indexed_price", price)
         if price is not None:
             row["price"] = price
             row.pop("basis", None)

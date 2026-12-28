@@ -8,6 +8,10 @@
 
 - Unter Einstellungen > eRechnungen kannst du zwischen deutschen Einheitenkürzeln, Langformen und Originalcodes wählen. Die Artikelsuche versteht alle drei Schreibweisen.
 
+### Änderungen
+
+- Doksio berücksichtigt prozentuale Rabatte vor der Cent-Rundung. So entstehen bei wechselnden Mengen weniger scheinbare Preisschwankungen. Auch frühere Einkäufe werden neu berechnet.
+
 ## Build 20261227-1935
 
 **Datum/Uhrzeit:** 27.12.2026, 19:35 Uhr

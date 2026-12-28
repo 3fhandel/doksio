@@ -1,14 +1,18 @@
 from decimal import Decimal
+from importlib import import_module
+from types import SimpleNamespace
 
 import pytest
+from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.urls import reverse
 
 from doksio.accounts.models import TenantMembership
 from doksio.accounts.services import EnsureDefaultTenantRoles
 from doksio.documents.models import Document
 from doksio.documents.services import CreateDocumentSpace
-from doksio.einvoices.catalog import allocated_nets, index_invoice
+from doksio.einvoices.catalog import allocated_nets, index_invoice, invoice_prices
 from doksio.einvoices.models import InvoiceStatistics, Position
 from doksio.einvoices.tasks import refresh_statistics
 from doksio.einvoices.zugferd import ExtractedEInvoice, parse_invoice_xml
@@ -381,6 +385,96 @@ def test_discounted_viewer(client, setup_catalog):
     assert invoice.position_set.get().price == Decimal("7.88")
     html = client.get(url).content.decode()
     assert "7.88" in html and "Rechnungsrabatte" in html and "Bonus" in html
+
+
+@pytest.mark.parametrize(
+    "quantity,total,discount",
+    [
+        (1, "7.87", "0.50"),
+        (3, "23.60", "1.50"),
+        (4, "31.46", "2.01"),
+        (5, "39.33", "2.51"),
+        (6, "47.20", "3.01"),
+        (8, "62.93", "4.01"),
+        (10, "78.66", "5.02"),
+    ],
+)
+def test_price_independent_of_quantity(quantity, total, discount):
+    row = dict(
+        price="8.368",
+        quantity=str(quantity),
+        total=total,
+        adjustments=[dict(charge="false", reason="Discount 6.00%", amount=discount)],
+    )
+    assert invoice_prices({"lines": [row]})[1] == [Decimal("7.86592")]
+    row["adjustments"][0]["reason"] = "Rabatt 20 %"
+    assert invoice_prices({"lines": [row]})[1] == [
+        (Decimal(total) / quantity).quantize(Decimal("1e-8"))
+    ]
+
+
+def test_precise_ubl_with_surcharge_and_header_discount():
+    data = parse_invoice_xml(b"""<Invoice>
+      <AllowanceCharge><ChargeIndicator>false</ChargeIndicator>
+        <MultiplierFactorNumeric>10</MultiplierFactorNumeric><Amount>2.42</Amount>
+      </AllowanceCharge>
+      <InvoiceLine><InvoicedQuantity>3</InvoicedQuantity>
+        <LineExtensionAmount>24.24</LineExtensionAmount>
+        <AllowanceCharge><ChargeIndicator>true</ChargeIndicator>
+          <MultiplierFactorNumeric>1</MultiplierFactorNumeric><Amount>0.24</Amount>
+        </AllowanceCharge>
+        <Price><PriceAmount>16</PriceAmount><BaseQuantity>2</BaseQuantity></Price>
+      </InvoiceLine></Invoice>""")
+    nets, prices, _ = invoice_prices(data)
+    assert nets == [Decimal("21.82")]
+    assert prices == [Decimal("7.272")]
+
+
+def test_reprice_existing_invoice(setup_catalog, client):
+    tenant, _, buy = setup_catalog
+    doc = buy(1, [(8, "62.93")])
+    xml = b"""<CrossIndustryInvoice><SupplyChainTradeTransaction>
+    <IncludedSupplyChainTradeLineItem>
+      <SpecifiedLineTradeAgreement><NetPriceProductTradePrice>
+        <ChargeAmount>8.368</ChargeAmount>
+      </NetPriceProductTradePrice></SpecifiedLineTradeAgreement>
+      <BilledQuantity unitCode="C62">8</BilledQuantity>
+      <SpecifiedLineTradeSettlement>
+        <SpecifiedTradeAllowanceCharge>
+          <ChargeIndicator><Indicator>false</Indicator></ChargeIndicator>
+          <ActualAmount>4.01</ActualAmount><Reason>Discount 6.00%</Reason>
+        </SpecifiedTradeAllowanceCharge>
+        <SpecifiedTradeSettlementLineMonetarySummation>
+          <LineTotalAmount>62.93</LineTotalAmount>
+        </SpecifiedTradeSettlementLineMonetarySummation>
+      </SpecifiedLineTradeSettlement>
+    </IncludedSupplyChainTradeLineItem>
+    </SupplyChainTradeTransaction></CrossIndustryInvoice>"""
+    doc.invoice.xml = xml
+    doc.invoice.save()
+    doc.invoice.position_set.update(review_symbol="check")
+    migrate = import_module(
+        "doksio.einvoices.migrations.0007_precise_prices"
+    ).recalculate
+    for _ in range(2):
+        migrate(apps, SimpleNamespace(connection=connection))
+    line = doc.invoice.position_set.get()
+    assert line.review_symbol == "check"
+    assert line.price == Decimal("7.86592")
+    assert line.net == Decimal("62.93")
+    history = client.get(reverse("price_history", args=[tenant.slug, line.pk]))
+    assert history.context["points"][0]["price"] == "7.86592"
+    assert (
+        "7.86592"
+        in client.get(
+            reverse("documents:einvoice", args=[tenant.slug, doc.pk])
+        ).content.decode()
+    )
+    later = buy(2, [(1, 10)])
+    html = client.get(
+        reverse("documents:einvoice", args=[tenant.slug, later.pk])
+    ).content.decode()
+    assert "Zuvor 7.86592" in html
 
 
 def test_discount_groups():

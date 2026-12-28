@@ -242,14 +242,9 @@ def _address(root: ElementTree.Element, party: str, *, cii: bool) -> str:
     return "\n".join(filter(None, [street, extra, " ".join(city).strip(), country]))
 
 
-def _header_discounts(root, *, cii):
-    parent = root
-    if cii:
-        for tag in ("SupplyChainTradeTransaction", "ApplicableHeaderTradeSettlement"):
-            parent = _find_child(parent, tag)
-            if parent is None:
-                return []
-    discounts = []
+def _adjustments(parent, *, cii):
+    if parent is None:
+        return
     for node in parent:
         if _local_name(node.tag) != (
             "SpecifiedTradeAllowanceCharge" if cii else "AllowanceCharge"
@@ -259,16 +254,38 @@ def _header_discounts(root, *, cii):
             _text(node, "ChargeIndicator", "Indicator")
             if cii
             else _text(node, "ChargeIndicator")
+        ).lower()
+        yield (
+            {
+                "charge": flag,
+                "amount": _text(node, "ActualAmount" if cii else "Amount"),
+                "percent": _text(
+                    node, "CalculationPercent" if cii else "MultiplierFactorNumeric"
+                ),
+                "base": _text(node, "BasisAmount" if cii else "BaseAmount"),
+                "reason": _text(node, "Reason" if cii else "AllowanceChargeReason"),
+            },
+            node,
         )
-        if flag.lower() not in ("false", "0"):
+
+
+def _header_discounts(root, *, cii):
+    parent = root
+    if cii:
+        for tag in ("SupplyChainTradeTransaction", "ApplicableHeaderTradeSettlement"):
+            parent = _find_child(parent, tag)
+            if parent is None:
+                return []
+    discounts = []
+    for adjustment, node in _adjustments(parent, cii=cii):
+        if adjustment["charge"] not in ("false", "0"):
             continue
         tax = "CategoryTradeTax" if cii else "TaxCategory"
         discounts.append(
             {
-                "amount": _text(node, "ActualAmount" if cii else "Amount"),
+                **adjustment,
                 "tax": _text(node, tax, "RateApplicablePercent" if cii else "Percent"),
                 "category": _text(node, tax, "CategoryCode" if cii else "ID"),
-                "reason": _text(node, "Reason" if cii else "AllowanceChargeReason"),
             }
         )
     return discounts
@@ -320,6 +337,10 @@ def _invoice_lines(root: ElementTree.Element, *, cii: bool) -> list[dict]:
                 "tax": _text(line, "Item", "ClassifiedTaxCategory", "Percent"),
                 "total": _text(line, "LineExtensionAmount"),
             }
+        parent = _find_child(line, settlement) if cii else line
+        adjustments = [item for item, _ in _adjustments(parent, cii=cii)]
+        if adjustments:
+            row["adjustments"] = adjustments
         if quantity is not None:
             row["quantity"] = (quantity.text or "").strip()
             row["unit"] = quantity.get("unitCode", "")

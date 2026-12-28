@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Context, Decimal, InvalidOperation, localcontext
 from itertools import groupby
@@ -35,7 +36,65 @@ def unit_price(net, quantity):
         return (net / quantity).quantize(Decimal("1e-8"))
 
 
-def allocated_nets(data):
+def adjustment_amount(item, base):
+    """Recover a percentage only if the posted allowance confirms it."""
+    amount = number(item.get("amount"))
+    if amount is None or amount < 0:
+        return None
+    percent = item.get("percent")
+    if not percent:
+        matches = re.findall(
+            r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%", item.get("reason", "")
+        )
+        if len(matches) != 1:
+            return amount
+        percent = matches[0].replace(",", ".")
+    rate = number(percent)
+    if rate is None or rate < 0:
+        return None
+    stated_base = number(item.get("base"))
+    if stated_base is not None and abs(stated_base - base) > Decimal("0.005"):
+        return None
+    exact = base * rate / 100
+    # A discount derived from two rounded amounts can differ by one cent.
+    return exact if abs(exact - amount) <= Decimal("0.01") else None
+
+
+def effective_price(row, net, header_factor):
+    quantity = number(row.get("quantity"))
+    fallback = unit_price(net, quantity)
+    price = number(row.get("price"))
+    basis = number(row.get("basis", "1"))
+    total = number(row.get("total"))
+    if (
+        not quantity
+        or quantity < 0
+        or price is None
+        or price < 0
+        or not basis
+        or basis < 0
+        or total is None
+        or total < 0
+    ):
+        return fallback
+    base = price * quantity / basis
+    exact = base
+    adjustments = row.get("adjustments", [])
+    for item in adjustments:
+        amount = adjustment_amount(item, base)
+        if amount is None or item["charge"] not in ("true", "1", "false", "0"):
+            return fallback
+        exact += amount if item["charge"] in ("true", "1") else -amount
+    # A truncated reciprocal (e.g. 0.0417 for 1/24) amplifies rounding errors.
+    if basis < 1 and 1 % basis and exact != total:
+        return fallback
+    # Some issuers round the base and each allowance separately.
+    if exact < 0 or abs(exact - total) > Decimal("0.005") * (1 + len(adjustments)):
+        return fallback
+    return unit_price(exact * header_factor, quantity)
+
+
+def allocated_nets(data, *, header_factors=None):
     rows = data.get("lines", [])
     original = [number(row.get("total")) for row in rows]
     nets = original.copy()
@@ -72,8 +131,24 @@ def allocated_nets(data):
             continue
         for i, value in adjusted.items():
             nets[i] = value
+        if header_factors is not None:
+            exact = adjustment_amount(item, base)
+            factor = (amount if exact is None else exact) / base
+            for i in indices:
+                header_factors[i] -= factor
         discount["applied"] = True
     return nets, discounts
+
+
+def invoice_prices(data):
+    rows = data.get("lines", [])
+    factors = [Decimal(1)] * len(rows)
+    nets, discounts = allocated_nets(data, header_factors=factors)
+    prices = [
+        effective_price(row, net, max(factor, 0))
+        for row, net, factor in zip(rows, nets, factors, strict=True)
+    ]
+    return nets, prices, discounts
 
 
 @transaction.atomic
@@ -112,7 +187,7 @@ def index_invoice(document, extracted):
     if not created:
         return invoice
     positions = []
-    nets, _ = allocated_nets(data)
+    nets, prices, _ = invoice_prices(data)
     for ordinal, row in enumerate(data.get("lines", [])):
         sku = row.get("article", "").strip() or labeled_sku(
             row.get("name", ""), row.get("description", "")
@@ -130,7 +205,7 @@ def index_invoice(document, extracted):
                 unit=row.get("unit", "").strip().upper(),
                 quantity=quantity,
                 net=net,
-                price=unit_price(net, quantity),
+                price=prices[ordinal],
                 tax=number(row.get("tax")),
             )
         )
@@ -149,12 +224,12 @@ def visible_positions(user, tenant):
     )
 
 
-def price_changed(line, reference, amount, units, count):
+def price_changed(line, reference, units, count):
     if reference == line.price:
         return False
     # Each extended line amount may have been rounded by half a cent.
     tolerance = Decimal("0.005") * (units + count * line.quantity)
-    return abs(line.net * units - amount * line.quantity) > tolerance
+    return abs(line.price - reference) * units * line.quantity > tolerance
 
 
 def comparison_filter(positions, visible, mode):
@@ -177,7 +252,6 @@ def comparison_filter(positions, visible, mode):
             "pk",
             "article_key",
             "unit",
-            "net",
             "quantity",
             "price",
             "invoice_id",
@@ -212,9 +286,9 @@ def comparison_filter(positions, visible, mode):
                     ):
                         matched.append(p.pk)
             if batch[0].invoice__comparable:
-                amount = sum(p.net for p in batch)
+                amount = sum(p.price * p.quantity for p in batch)
                 units = sum(p.quantity for p in batch)
-                reference = (unit_price(amount, units), amount, units, len(batch))
+                reference = (unit_price(amount, units), units, len(batch))
     if mode == "missing":
         return positions.exclude(pk__in=matched)
     return positions.filter(pk__in=matched)
@@ -260,7 +334,7 @@ def highlight_page(lines, visible):
         "invoice__document_id",
         "article_key",
         "unit",
-        "net",
+        "price",
         "quantity",
         "invoice__number",
         "invoice__issued",
@@ -269,7 +343,7 @@ def highlight_page(lines, visible):
             (row["invoice_id"], row["article_key"], row["unit"]),
             dict(row, amount=0, units=0, count=0),
         )
-        ref["amount"] += row["net"]
+        ref["amount"] += row["price"] * row["quantity"]
         ref["units"] += row["quantity"]
         ref["count"] += 1
     for line in candidates:
@@ -278,7 +352,7 @@ def highlight_page(lines, visible):
             price = unit_price(ref["amount"], ref["units"])
             line.previous = price
             line.history_position_id = line.pk
-            if price_changed(line, price, ref["amount"], ref["units"], ref["count"]):
+            if price_changed(line, price, ref["units"], ref["count"]):
                 line.previous_number = ref["invoice__number"]
                 line.previous_date = ref["invoice__issued"]
                 line.previous_document = ref["invoice__document_id"]

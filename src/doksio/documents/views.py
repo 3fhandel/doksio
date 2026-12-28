@@ -3231,10 +3231,12 @@ def _invoice_for_viewer(document: Document, user) -> dict:
             )
             reviews = Position.objects.filter(
                 invoice__document=document, invoice__tenant=document.tenant
-            ).values_list("ordinal", "pk", "review_symbol")
-            for ordinal, pk, symbol in reviews:
+            ).values_list("ordinal", "pk", "review_symbol", "price")
+            for ordinal, pk, symbol, price in reviews:
                 if ordinal < len(invoice["lines"]):
-                    invoice["lines"][ordinal].update(review_id=pk, review_symbol=symbol)
+                    invoice["lines"][ordinal].update(
+                        review_id=pk, review_symbol=symbol, indexed_price=price
+                    )
         invoice["comparison"] = highlight_changes(
             document, user, document.tenant, invoice["lines"]
         )
